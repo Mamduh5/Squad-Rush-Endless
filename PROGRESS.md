@@ -2,53 +2,64 @@
 
 ## Status
 
-Release candidate for private testing. The full loop works: prepare, play, win or lose, earn, upgrade, continue, without a last stage. The experience is **private**. The owner published it for testing on 2026-12-29 as place version 25.
+**V0.2, "The Roblox Experience Update", is a release candidate, saved but not published.** The experience is **private** and still runs V0.1 (place version 25). V0.2 is place version 40; the owner publishes it.
 
-- Place `112856657506415`, universe `10796733910`. Scripts: this repository. Baked models: only in the place (`ReplicatedStorage.Assets`).
-- Recovery: `git log` for scripts, the place's version history on Roblox for models.
+- The owner played V0.1 on a physical phone on 2026-12-29: technically accepted, but it felt like a browser game inside Roblox. V0.2 answers that. **V0.2 has not run on a physical phone.**
+- Place `112856657506415`, universe `10796733910`. Restoring: `AGENTS.md`, "Recovery".
 
 ## Checkpoints
 
-1. `a234563` core combat, generator, progression, interface (place version 9)
-2. `aec5304` bigger crowds, elites, portrait layout, save fix
-3. Release candidate: closer fights, clearer gates, defeat freeze fixed, unit pools built ahead (`e56b83e`, place version 24)
+1. Tag `v0.1`: accepted prototype; models in `models/v0.1-assets.rbxm`
+2. `2d7ee04` combat rules, `50eefa1` saves, gems, receipts, ranking, `e8fc18b` models, lobby, shops, interface
+3. Release candidate V0.2 (place version 40); models in `models/v0.2-models.rbxm`
 
-## Verified (final rules unless noted)
+## Verified in V0.2 (all in Studio)
 
 | Area | Result |
 |---|---|
-| Server checks | 25 of 25: purchases, steering, sped-up client, rewards paid once, save and restore, failed or corrupt load, stale server. Runs on an in-memory store |
-| Hostile client | Garbage on every live remote changed no coins, stage or upgrade; unknown actions are refused; spam is limited |
-| Layouts | Stages 1 to 1,195 and 14 stages from 10,000 to 10^12: 0 problems |
-| Played with real input, earned coins | Stages 1 to 10 in a row, mouse: Rifle, Shotgun from stage 6, Machine Gun from stage 8, one defeat at stage 8 and a retry. Earlier builds: keyboard, touch portrait and touch landscape, stage 1 each |
-| Played with real input, **fixture** upgrades | Stage 1,000,000 and the stage after it, won. 12 defeats and 2 wins at stages 10 to 12, no script errors |
-| Simulated only | 1, 5, 10, 25, 50, 100, 1,000, 10,000, 100,000, 1,000,000, 10^9, 10^12. A best-choice bot wins all; an average one wins 16 to 100% of tries |
-| Simulated career, earned coins | Average bot: stage 28 in 28 minutes. Good bot: stage 41 in 41 minutes, no defeats. Weak bot: stage 26 in 30 minutes |
-| Performance | Intel UHD 620, Studio: 29 to 50 fps at 1368x748. Stage 1,000,000: 39 to 40 fps, the same as an early stage. 1,208 workspace instances, up to 1,672 after both weapon unlocks. Memory did not grow over 10 stages |
+| Two real clients on one server | 16 of 16: see each other's avatar and squad, walk to the shops, fight different stages at once, one wins while the other loses, own rewards and records, both back in the lobby, ranked on the wall |
+| Server checks | 54 of 54: purchases, equipping, boosts, steering, sped-up client, rewards paid once, V0.1 saves upgraded, failed or corrupt loads, stale server, receipts (repeated, unknown, failed save), ranking |
+| Layouts | Stages 1 to 1,200 and 8 stages up to 10^12: 0 problems |
+| Played with real input, earned coins | Stages 1 to 4 won (3 at the third try), elite 5 lost twice |
+| Played with real input, **fixture** start at stage 5 | Buying and equipping the Shotgun, upgrades, two boosts, stages 5 to 10: 6 wins, 6 defeats, five of them at elite 10. Mouse, touch, keyboard |
+| Playing badly | No steering skill, no upgrades: loses stage 1 to the Brute three times out of three. Standing still at stage 6: loses |
+| Repeats | 11 stages and retries with trips to the lobby: object count and script memory did not grow |
+| Frame rate | Intel UHD 620, Studio: 40 to 57 fps (V0.1: 33 to 45), 57 to 60 in a phone-sized view. Game scripts take under 1 ms of a frame of about 20 ms |
+
+Simulated careers on earned coins up to stage 40 (bots, not people):
+
+| Player | Defeats | Time |
+|---|---|---|
+| Never upgrades | stuck at stage 5 | |
+| Upgrades only the squad | stuck at stage 7 | |
+| Weak, normal upgrades | 29 | 55 min |
+| Average | 16, the first at stage 7, at most 5 tries on one stage | 43 min |
+| Good | 7 | 37 min |
+| Excellent | 3 | 35 min |
+| Good with every boost at level 1 / 3 | 3 / 2 | |
 
 ## Known limitations
 
-- Never run on a physical phone. Phone layouts were checked only in Studio's device simulator.
-- Never saved to a live data store. Studio uses an in-memory one, so the first published session is the first real save.
-- Nobody has judged the sound by ear. All clips load, and the recorded mix measures -21 LUFS without clipping.
-- Nobody but bots has played it. Balance numbers come from bots.
-- Occasional single slow frames of 0.1 to 0.3 s remain on this laptop; one of 1.4 s was seen while a video was being recorded. Cause not found.
-- One battlefield look for every stage. Late stage 1 has some empty road.
-- A skilled player who upgrades every time rarely loses before stage 40.
-- Exact numbers end at stage 10^12, army 10^15.
+- Not verified on a phone, in a published server, or with live data stores: saving, the Top 100 and receipts ran only against in-memory stores. The first published session is the first real test of all three.
+- Gem packs are not on sale; the products do not exist yet (`AGENTS.md`, "Monetization"). No real purchase has been made.
+- The lobby music was chosen by its description and has not been heard by anyone here.
+- All balance numbers come from bots. Elite 10 is a steep wall for a rifle without extra upgrades.
+- Single slow frames of 0.1 to 0.4 s still occur now and then. The worst coincided with Studio's memory being swapped out on this 16 GB laptop, and scripts were not the cost, so memory pressure is the likely cause, not proven.
+- One battlefield look for every stage. With one player the lobby is quiet: nothing to do there except shop and compare.
 
-## Defects found and fixed
+## Defects found and fixed in V0.2
 
-- About a quarter of defeats froze the stage: two hits in the step that killed the last soldier. Reproduced headlessly (27 of 116 defeats). Fixed at the cause, and a failing effect can no longer stop a stage. Good bots had hidden it, so QA now also plays badly and reports script errors.
-- Every live save would have failed (number out of range). Found by the server checks.
-- Gates sometimes offered the same or nearly the same choice.
+- Roblox's player list lay over the shop's close button, so a shop opened from its pad could not be closed on narrower windows. The list now hides while a shop is open.
+- The V0.1 Brute almost never hit anyone (2 of 51 fights) and was only a health bar. Rebuilt around dodging.
+- Phone layouts: buttons overlapped the thumbstick and jump button.
 
 ## Decisions
 
 - The server replays steering instead of trusting results. It costs a little server time and removes most cheating.
-- Bad stages are made easier, never harder, and player upgrades never influence difficulty.
-- Bodies and weapons are built from parts in `tools/models.luau`; crates, barricades and scenery were generated for this project with Roblox's mesh generator. Sounds are from Roblox's licensed library: Pro Sound Effects, music "Battle Action" by Kosinus. No third-party models or scripts.
+- Difficulty never reacts to what the player owns.
+- The avatar leads the squad in battle as a local copy while the real one waits out of sight, so nothing of a fight is shared.
+- Bodies and weapons are built from parts in `tools/models.luau`; crates, barricades and scenery were generated for this project with Roblox's mesh generator. Sounds are from Roblox's licensed library. No third-party models or scripts.
 
 ## Next
 
-Owner: play the private build, ideally once on a phone, and decide whether it is fun. Confirm that progress survives leaving and rejoining.
+Owner: publish privately, play on a phone with a second person, check that V0.1 progress is still there, and decide on gem products and prices.
