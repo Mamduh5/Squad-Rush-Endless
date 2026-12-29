@@ -9,7 +9,6 @@ local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-ReplicatedStorage:WaitForChild("Assets"):WaitForChild("Scenery")
 local toys = ReplicatedStorage:WaitForChild("Toy")
 while #toys:GetChildren() < (toys:GetAttribute("Count") or 0) do
 	task.wait()
@@ -132,6 +131,7 @@ local function at(x: number, y: number, z: number): Vector3
 	return V(x, y, -z)
 end
 
+local tankAim, aimed = 0, -9 -- where the tank last fired
 local function handle(e: any, root: CFrame)
 	local kind = e.kind
 	if kind == "shoot" then
@@ -140,13 +140,22 @@ local function handle(e: any, root: CFrame)
 		Audio.play(run.weapon, 0.02)
 	elseif kind == "hit" then
 		Units.hitEnemy(e.id)
-		Effects.spark(at(e.x, if e.boss then 3 + math.random() * 3 else 1.9, e.z), if e.boss then 4 else 3)
+		Effects.spark(at(e.x, if e.boss then 3 + math.random() * 3 elseif e.role == "heavy" then 1.5 + math.random() * 2 else 1.9, e.z), if e.boss then 4 else 3)
 		Audio.play("hit", 0.045)
 	elseif kind == "kill" then
-		Units.killEnemy(e.id, e.x, e.z, e.boss)
+		Units.killEnemy(e.id, e.x, e.z, e.boss, false, e.idle)
 		Effects.kill(at(e.x, if e.boss then 5 else 1.8, e.z), e.boss)
-		Audio.play(if e.boss then "bossDown" else "kill", 0.05)
-		if e.boss then
+		if not e.idle then
+			Audio.play(if e.boss then "bossDown" else "kill", 0.05, if e.role == "runner" then 1.35 else nil)
+		end
+		if e.role == "heavy" and not e.idle then -- a money box: it pays out when it breaks
+			Audio.play("heavyDown")
+			Effects.crash(at(e.x, 2, e.z))
+			Effects.bump(0.3)
+			for _ = 1, 4 do
+				Effects.coin(at(e.x + math.random(-2, 2), 2.5, e.z))
+			end
+		elseif e.boss then
 			Effects.bump(1.4)
 			for i = 1, 10 do
 				Effects.coin(at(e.x + math.random(-4, 4), 3, e.z + math.random(-3, 3)))
@@ -154,6 +163,26 @@ local function handle(e: any, root: CFrame)
 		else
 			Effects.coin(at(e.x, 1.5, e.z))
 		end
+	elseif kind == "blast" then
+		Effects.blast(at(e.x, 0.8, e.z), Rules.WEAPONS[run.weapon].splash)
+		Effects.bump(0.22)
+		Audio.play("blast", 0.07)
+	elseif kind == "tank" then
+		Units.setTank(true)
+		Effects.join(at(sim.x, 2, sim.z), 40)
+		Hud.tank("here")
+		Hud.shout('TANK JOINED!\n<font size="28" color="#FFFFFF">It shells whole packs until the stage ends</font>', rgb(140, 230, 110), 1.8)
+		Audio.play("arrive")
+		Audio.play("engine")
+	elseif kind == "tankFire" then
+		Units.fireTank()
+		tankAim, aimed = math.atan2(sim.x - e.x, math.max(8, e.z - sim.z)), clock
+		Effects.shell(Units.tankMuzzle(root), at(e.x, 1, e.z), Rules.TANK.flight)
+		Audio.play("tank")
+	elseif kind == "tankHit" then
+		Effects.blast(at(e.x, 0.8, e.z), Rules.TANK.splash, true)
+		Effects.bump(0.45)
+		Audio.play("shellHit")
 	elseif kind == "crash" then
 		Units.killEnemy(e.id, e.x, e.z, false, true)
 		Effects.kill(at(e.x, 1.5, e.z))
@@ -219,6 +248,8 @@ local function handle(e: any, root: CFrame)
 		Audio.play("stomp")
 		if e.caught then
 			Hud.shout("HIT!", rgb(255, 92, 80), 0.7)
+		elseif e.more then
+			Hud.shout("AGAIN!", rgb(255, 170, 60), 0.6)
 		else
 			Hud.shout('DODGED!\n<font size="30" color="#FFFFFF">Brute stunned: double damage</font>', rgb(255, 214, 70), 1.3)
 			Audio.play("gateGood")
@@ -259,6 +290,7 @@ end
 
 local function refresh()
 	Menus.refresh(profile)
+	Lobby.refresh(profile)
 	if mode == "result" then
 		Hud.refresh(profile)
 	end
@@ -268,6 +300,7 @@ local function clearStage()
 	run, sim = nil, nil
 	Units.clearEnemies()
 	Units.clearSquad()
+	Units.setTank(false)
 	Effects.clear()
 	Props.clear()
 end
@@ -279,7 +312,7 @@ local function showLobby(first: boolean?)
 	World.lobby()
 	Hud.hideAll()
 	Lobby.enter(if first then nil else Places.RETURN)
-	Menus.refresh(profile)
+	refresh()
 	Menus.show(true, true)
 	Menus.busy(false)
 	playerList(true)
@@ -305,6 +338,7 @@ local function toResult()
 	clearStage()
 	World.start(outcome.stage)
 	Units.setWeapon(profile.weapon)
+	Units.setTank(profile.tank == true, true)
 	Units.setCount(if outcome.win then outcome.army else Rules.startingArmy(profile), true)
 	Leader.build(profile.weapon)
 	Hud.showResult(profile, outcome)
@@ -339,7 +373,7 @@ local function begin()
 		clearStage()
 		run = reply.run
 		outcome = nil
-		sim = Sim.new({ layout = layout, army = run.army, ratio = run.ratio, weapon = run.weapon })
+		sim = Sim.new({ layout = layout, army = run.army, ratio = run.ratio, weapon = run.weapon, tank = run.tank })
 		sim.events = {}
 		queued, spare, over = 0, 0, 0
 		goal, lean, lastX, holding = 0, 0, 0, false
@@ -347,12 +381,12 @@ local function begin()
 		Props.start(layout)
 		Units.elite = layout.elite == true
 		Units.setWeapon(run.weapon)
-		Units.setTank(false)
+		tankAim, aimed = 0, -9
 		Units.setCount(run.army, true)
 		Effects.setWeapon(run.weapon)
 		Menus.show(false, false)
 		playerList(false)
-		Hud.showPlay(run, layout.elite, Rules.boost(profile.boosts, "coins"))
+		Hud.showPlay(run, layout, Rules.boost(profile.boosts, "coins"))
 		mode = "play"
 		Audio.music("battle", 0.3)
 	end)
@@ -376,6 +410,11 @@ local function buy(kind: string?, gems: boolean?)
 		Audio.play("buy")
 		if mode == "result" then
 			Units.setWeapon(profile.weapon)
+			Leader.build(profile.weapon)
+			if kind == "tank" then
+				Units.setTank(true)
+				Audio.play("arrive")
+			end
 			if kind == "army" and not shownWin then
 				Units.setCount(Rules.startingArmy(profile))
 			end
@@ -419,6 +458,7 @@ Menus.on = {
 		Audio.play("click")
 		playerList(false)
 	end,
+	picked = function() Audio.play("click") end,
 	closed = function() playerList(mode == "lobby") end,
 }
 Hud.on = {
@@ -442,7 +482,8 @@ Lobby.onPad = function(kind: string?)
 	if kind == "battle" then
 		begin()
 	elseif kind then
-		Menus.open(kind)
+		-- The tank stands on its own, but it is sold from the same shelf.
+		Menus.open(if kind == "tank" then "weapons" else kind, if kind == "tank" then "tank" else nil)
 	else
 		Menus.close()
 	end
@@ -480,13 +521,18 @@ local function fetchBoard()
 end
 
 ------------------------------------------------------------------------- hints
+local MET = { runner = "Runners are fast but weak. Shoot them first!", heavy = "Heavies are slow and tough. Keep shooting!" }
 local function hints()
 	local text: string? = nil
-	if run.stage <= 2 and sim.status == "boss" then
+	local layout, z = sim.layout, sim.z
+	if sim.status == "boss" then
 		local state = sim.bossEntity and sim.bossEntity.state
-		text = if state == "warn" then "Get out of the red zone!" elseif sim.bossTime < 4 then "Dodge the Brute's slam to stun it" else nil
+		if run.stage <= 2 and state == "warn" then
+			text = "Get out of the red zone!"
+		elseif sim.bossTime < 4.5 then
+			text = if run.stage <= 2 then "Dodge the Brute's slam to stun it" else layout.boss.tip
+		end
 	elseif run.stage == 1 then
-		local layout, z = sim.layout, sim.z
 		if z < 42 then
 			text = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "Drag to move. Your squad shoots by itself." else "Move with the mouse or A / D. Your squad shoots by itself."
 		else
@@ -501,6 +547,15 @@ local function hints()
 				text = "Shoot a crate open before you reach it."
 			elseif row and row.z - z < 60 and sim.nextRow == 1 then
 				text = "Run through a gate to recruit soldiers for this stage."
+			end
+		end
+	elseif run.stage == Stage.RUNNERS or run.stage == Stage.HEAVIES then
+		-- The first meeting with a new enemy gets one sentence.
+		local role = if run.stage == Stage.RUNNERS then "runner" else "heavy"
+		for _, e in sim.enemies do
+			if e.role == role and e.hp > 0 and e.z - z < Rules.AGGRO then
+				text = MET[role]
+				break
 			end
 		end
 	end
@@ -534,6 +589,7 @@ local function drawResult(dt: number)
 	camera.CFrame = CFrame.lookAt(eye, V(0, 0.4 - far * 0.13, 0))
 	local back = CFrame.Angles(0, math.pi, 0)
 	Units.drawSquad(back, dt, 0, if shownWin then "cheer" else "aim", clock)
+	Units.drawTank(back, dt, false, clock, 0)
 	Leader.draw(back * C(0, 0, -leaderZ() - 1.6), if shownWin then "cheer" else "aim")
 end
 
@@ -571,26 +627,6 @@ local function stepStage(dt: number)
 	end
 end
 
--- V0.3 art sample only: shows the support tank in a playtest. It deals no damage yet.
-local nextShell = 0
-local function previewTank(root: CFrame, dt: number)
-	if workspace:GetAttribute("ToyTank") and sim.z > 70 then
-		Units.setTank(true)
-	end
-	local target = sim.bossEntity
-	for _, e in sim.enemies do
-		if not target and e.hp > 0 and e.z - sim.z < 70 then
-			target = e
-		end
-	end
-	if target and Units.escort >= 1 and clock > nextShell and sim.status ~= "win" and sim.status ~= "lose" then
-		nextShell = clock + 2.4
-		Units.fireTank()
-		Effects.shell(Units.tankMuzzle(root), at(target.x, 1, target.z))
-	end
-	Units.drawTank(root, dt, sim.status == "run", clock, if target then math.atan2(sim.x - target.x, math.max(8, target.z - sim.z)) else 0)
-end
-
 local function drawStage(dt: number)
 	local slow = dt
 	if mode == "over" then
@@ -611,7 +647,7 @@ local function drawStage(dt: number)
 	Units.drawSquad(root, slow, lean, stance, clock)
 	local lost = sim.status == "lose"
 	Leader.draw(root * C(0, 0, -leaderZ()) * CFrame.Angles(0, 0, -lean), if lost then "down" else stance, if lost then over else 0)
-	previewTank(root, slow)
+	Units.drawTank(root, slow, sim.status == "run" and mode == "play", clock, if clock - aimed < 1.4 then tankAim else 0)
 	Units.drawEnemies(sim.enemies, 1 - late / TICK, slow, clock, sim.z)
 	Units.drawFalling(slow)
 	debug.profileend()
@@ -712,4 +748,4 @@ player.CharacterAdded:Connect(function(character)
 end)
 remotes:GetAttributeChangedSignal("Board"):Connect(fetchBoard)
 task.spawn(fetchBoard)
-task.spawn(Units.warm)
+task.spawn(Units.warm, profile.weapon)

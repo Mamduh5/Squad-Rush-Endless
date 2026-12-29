@@ -1,5 +1,5 @@
 --!strict
--- The shared plaza as this client sees it: pads, name tags, squads that follow their
+-- The headquarters as this client sees it: pads, name tags, squads that follow their
 -- owners, the ranking wall and the display models. Nothing here decides anything.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -13,7 +13,7 @@ local Units = require(script.Parent.Units)
 local Lobby = {}
 Lobby.onPad = nil :: ((kind: string?) -> ())?
 local me = Players.LocalPlayer
-local FLOOR = 0.52 -- top of the plaza paving
+local FLOOR = 0.56 -- top of the rug
 local OWN, OTHERS, MOST = 8, 4, 40
 
 local place: Instance
@@ -22,6 +22,7 @@ local displays: { any } = {}
 local rings: { any } = {}
 local screenRows: { any } = {}
 local wall: any = {}
+local tags: { [string]: TextLabel } = {}
 local active = false
 local standing: string? = nil
 
@@ -53,7 +54,7 @@ function Lobby.init()
 	for _, d in live:GetChildren() do
 		local home = d:GetAttribute("Home")
 		if home then
-			table.insert(displays, { part = d, home = home, phase = #displays })
+			table.insert(displays, { part = d, home = home, axis = d:GetAttribute("Axis"), phase = #displays })
 		end
 	end
 	for _, pad in Places.PADS do
@@ -68,13 +69,36 @@ function Lobby.init()
 	wall.empty = Ui.text(gui, "", 40, { Position = UDim2.fromScale(0.05, 0.3), Size = UDim2.fromScale(0.9, 0.25), TextWrapped = true, TextColor3 = Ui.SOFT })
 	wall.mine = Ui.text(gui, "", 27, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -8), Size = UDim2.new(1, 0, 0, 52), TextColor3 = Ui.GOLD })
 	-- Who is out fighting, on the gate.
-	local gate = Ui.make("SurfaceGui", { Name = "Fighting", Face = Enum.NormalId.Front, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 30, LightInfluence = 0, Adornee = live:WaitForChild("Portal"), ResetOnSpawn = false }, me:WaitForChild("PlayerGui"))
-	wall.fighting = Ui.text(gate, "", 46, { Position = UDim2.fromScale(0.04, 0.08), Size = UDim2.fromScale(0.92, 0.6), TextWrapped = true }, 4)
+	local gate = Ui.make("SurfaceGui", { Name = "Fighting", Face = Enum.NormalId.Front, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 40, LightInfluence = 0, Adornee = live:WaitForChild("News"), ResetOnSpawn = false }, me:WaitForChild("PlayerGui"))
+	wall.fighting = Ui.text(gate, "", 40, { Position = UDim2.fromScale(0.04, 0.06), Size = UDim2.fromScale(0.92, 0.88), TextScaled = true, TextWrapped = true, TextColor3 = Ui.INK })
+	Ui.make("UITextSizeConstraint", { MaxTextSize = 44 }, wall.fighting)
+	-- Price tags show this player's own state: what is owned, what is within reach.
+	for _, d in live:GetChildren() do
+		local name = d.Name:match("^Tag_(%w+)$")
+		if name then
+			local g = Ui.make("SurfaceGui", { Name = d.Name, Face = Enum.NormalId.Front, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 50, LightInfluence = 0, Adornee = d, ResetOnSpawn = false }, me:WaitForChild("PlayerGui"))
+			tags[name] = Ui.text(g, "", 40, { Position = UDim2.fromScale(0.05, 0.06), Size = UDim2.fromScale(0.9, 0.88), TextScaled = true, RichText = true, TextColor3 = Ui.INK })
+		end
+	end
 	for _, player in Players:GetPlayers() do
 		see(player)
 	end
 	Players.PlayerAdded:Connect(see)
 	Players.PlayerRemoving:Connect(forget)
+end
+
+function Lobby.refresh(p: any)
+	for name, label in tags do
+		local item = if name == "tank" then Rules.TANK else Rules.WEAPONS[name]
+		local owned = if name == "tank" then p.tank else p.weapons[name]
+		local state, color = `{Rules.format(item.price)} COINS`, "#B86A00"
+		if owned then
+			state, color = if p.weapon == name then "EQUIPPED" else "OWNED", if p.weapon == name then "#1F6FD6" else "#2F9E44"
+		elseif p.coins >= item.price then
+			state, color = "BUY NOW!", "#2F9E44"
+		end
+		label.Text = `{item.name:upper()}\n<font color="{color}">{state}</font>`
+	end
 end
 
 function Lobby.board(board: any)
@@ -117,7 +141,8 @@ function Lobby.update(dt: number, clock: number)
 		return
 	end
 	for _, d in displays do
-		d.part.CFrame = d.home * CFrame.new(0, math.sin(clock * 1.6 + d.phase) * 0.25, 0) * CFrame.Angles(0, clock * 0.9 + d.phase, 0)
+		-- Weapons float over their spools; the tank and the big gem turn.
+		d.part.CFrame = if d.axis then CFrame.new(d.axis) * CFrame.Angles(0, clock * 0.35, 0) * CFrame.new(-d.axis) * d.home else d.home * CFrame.new(0, math.sin(clock * 1.6 + d.phase) * 0.25, 0)
 	end
 	local mine: Vector3? = nil
 	slowly -= dt
@@ -164,7 +189,7 @@ function Lobby.update(dt: number, clock: number)
 		end
 	end
 	if refresh then
-		local text = if #fighting > 0 then "IN BATTLE\n" .. table.concat(fighting, "\n", 1, math.min(4, #fighting)) else ""
+		local text = if #fighting > 0 then "IN BATTLE\n" .. table.concat(fighting, "\n", 1, math.min(4, #fighting)) else "Nobody is in battle.\nGo first!"
 		if wall.fighting.Text ~= text then
 			wall.fighting.Text = text
 		end

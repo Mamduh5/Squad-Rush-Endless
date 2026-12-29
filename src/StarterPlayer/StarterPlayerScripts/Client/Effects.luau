@@ -18,19 +18,30 @@ local STYLE = {
 	rifle = { V(0.3, 0.3, 3.4), rgb(255, 150, 40) },
 	shotgun = { V(0.5, 0.5, 0.9), rgb(255, 84, 70) },
 	machinegun = { V(0.24, 0.24, 2.4), rgb(255, 224, 70) },
+	sniper = { V(0.2, 0.2, 13), rgb(110, 236, 255) },
+	rocket = { V(0.62, 0.62, 1.7), rgb(255, 96, 40), true }, -- true: leaves smoke
 }
+local smoking, sinceSmoke = false, 0
 
 function Effects.setWeapon(name: string)
 	for _, t in tracers do
 		t.Size, t.Color = STYLE[name][1], STYLE[name][2]
 	end
+	smoking = STYLE[name][3] == true
 end
 
 function Effects.drawBullets(bullets: { any }, back: number, sway: number)
 	local n = math.min(#bullets, TRACERS)
+	local puffs = smoking and os.clock() - sinceSmoke > 0.028
+	if puffs then
+		sinceSmoke = os.clock()
+	end
 	for i = 1, n do
 		local b = bullets[i]
 		frames[i] = CFrame.lookAlong(V(b.x - b.vx * sway, 1.65, -(b.z - back)), V(b.vx, 0, -150))
+		if puffs then
+			Effects.smoke(frames[i].Position)
+		end
 	end
 	for i = n + 1, shown do
 		frames[i] = HIDDEN
@@ -79,7 +90,7 @@ end
 
 -- Defeated wind-ups burst into red plastic and brass springs, never into anything alive.
 local SPRINGS = ColorSequence.new({ ColorSequenceKeypoint.new(0, rgb(255, 84, 66)), ColorSequenceKeypoint.new(0.5, rgb(255, 204, 64)), ColorSequenceKeypoint.new(1, rgb(200, 206, 220)) })
-local muzzle: Emitter, spark: Emitter, puff: Emitter, goo: Emitter, chips: Emitter, stars: Emitter, blast: Emitter, rubble: Emitter
+local trail: Emitter, muzzle: Emitter, spark: Emitter, puff: Emitter, goo: Emitter, chips: Emitter, stars: Emitter, blast: Emitter, rubble: Emitter
 
 ------------------------------------------------------------ floating numbers
 local labels: { any } = {}
@@ -132,6 +143,8 @@ end
 local strips: { any } = {}
 local rocks: { any } = {}
 local danger: any = nil
+local rings: { any } = {}
+local nextRing = 1
 
 local function flat(color: Color3, material: Enum.Material): Part
 	local p = Instance.new("Part")
@@ -259,6 +272,10 @@ function Effects.init()
 	end
 	local star, smoke = "rbxasset://textures/particles/sparkles_main.dds", "rbxasset://textures/particles/smoke_main.dds"
 	local fire, square = "rbxasset://textures/particles/fire_main.dds", "rbxasset://textures/particles/SquareParticle.png"
+	trail = makeEmitter(12, {
+		Texture = smoke, Color = ColorSequence.new(rgb(255, 214, 150), rgb(240, 240, 236)), Size = sequence(0.7, 1.7), Transparency = sequence(0.25, 1),
+		Lifetime = NumberRange.new(0.28, 0.42), Speed = NumberRange.new(0, 1), SpreadAngle = Vector2.new(180, 180), Rotation = NumberRange.new(0, 360),
+	})
 	muzzle = makeEmitter(10, {
 		Texture = star, Color = ColorSequence.new(rgb(255, 240, 170), rgb(255, 170, 60)), LightEmission = 1, Size = sequence(1.7, 0.2),
 		Lifetime = NumberRange.new(0.05, 0.08), Speed = NumberRange.new(0), Rotation = NumberRange.new(0, 360),
@@ -296,6 +313,11 @@ function Effects.init()
 	})
 	makeLabels()
 	makeDanger()
+	for i = 1, 8 do
+		local ring = flat(rgb(255, 140, 56), Enum.Material.Neon)
+		ring.Shape = Enum.PartType.Cylinder
+		rings[i] = { part = ring, time = 9 }
+	end
 	for i = 1, 12 do
 		local c = game.ReplicatedStorage:WaitForChild("Toy"):WaitForChild("Coin"):Clone()
 		c.Size *= 0.8
@@ -314,6 +336,37 @@ end
 
 function Effects.spark(p: Vector3, amount: number?)
 	emit(spark, p, amount or 3)
+end
+
+function Effects.smoke(p: Vector3)
+	emit(trail, p, 1)
+end
+
+-- A round burst. The ring on the ground is exactly the area that was hit.
+function Effects.blast(p: Vector3, radius: number, big: boolean?)
+	local r = rings[nextRing]
+	nextRing = nextRing % #rings + 1
+	r.at, r.radius, r.time = p, radius, 0
+	r.part.Color = if big then rgb(255, 206, 70) else rgb(255, 140, 56)
+	emit(blast, p + V(0, 0.6, 0), if big then 14 else 7)
+	emit(puff, p + V(0, 0.4, 0), if big then 8 else 4)
+	emit(rubble, p, if big then 14 else 6)
+end
+local function drawRings(dt: number)
+	for _, r in rings do
+		if r.time < 0.3 then
+			r.time += dt
+			if r.time >= 0.3 then
+				r.part.CFrame = HIDDEN
+			else
+				local k = 1 - (1 - r.time / 0.3) ^ 2
+				local width = r.radius * 2 * (0.35 + 0.65 * k)
+				r.part.Size = V(0.05, width, width)
+				r.part.CFrame = C(r.at.X, 0.16, r.at.Z) * CFrame.Angles(0, 0, math.pi / 2)
+				r.part.Transparency = 0.3 + 0.7 * k
+			end
+		end
+	end
 end
 
 function Effects.kill(p: Vector3, big: boolean?)
@@ -336,35 +389,27 @@ function Effects.crash(p: Vector3)
 	emit(puff, p, 6)
 end
 
--- One big arcing shell and a round burst where it lands.
+-- The tank's big arcing shell. The simulation reports the hit; this is only the flight.
 local shell: any = nil
-function Effects.shell(from: Vector3, to: Vector3)
+function Effects.shell(from: Vector3, to: Vector3, seconds: number)
 	if not shell then
 		shell = { part = flat(rgb(255, 142, 40), Enum.Material.SmoothPlastic) }
 		shell.part.Shape, shell.part.Size = Enum.PartType.Ball, V(1.5, 1.5, 1.5)
 	end
-	shell.from, shell.to, shell.time = from, to, 0
+	shell.from, shell.to, shell.time, shell.seconds = from, to, 0, seconds
 	emit(muzzle, from, 4)
 	emit(puff, from, 5)
 end
 local function drawShell(dt: number)
 	if shell and shell.time < 1 then
-		shell.time += dt / 0.42
+		shell.time += dt / shell.seconds
 		local t = shell.time
-		if t >= 1 then
-			shell.part.CFrame = HIDDEN
-			emit(blast, shell.to, 14)
-			emit(puff, shell.to, 8)
-			emit(chips, shell.to, 12)
-			Effects.bump(0.35)
-		else
-			shell.part.CFrame = C(shell.from:Lerp(shell.to, t) + V(0, math.sin(t * math.pi) * 4, 0))
-		end
+		shell.part.CFrame = if t >= 1 then HIDDEN else C(shell.from:Lerp(shell.to, t) + V(0, math.sin(t * math.pi) * 5, 0))
 	end
 end
 
-function Effects.join(p: Vector3)
-	emit(stars, p, 24)
+function Effects.join(p: Vector3, amount: number?)
+	emit(stars, p, amount or 24)
 end
 
 function Effects.bump(amount: number)
@@ -374,6 +419,7 @@ end
 function Effects.update(dt: number, squad: Vector3)
 	drawDanger(dt)
 	drawShell(dt)
+	drawRings(dt)
 	drawCoins(dt, squad)
 	Effects.shake = math.max(0, Effects.shake - dt * 2.6)
 	for _, l in labels do
@@ -404,6 +450,12 @@ function Effects.clear()
 	end
 	for _, c in coins do
 		c.time, c.part.CFrame = 9, HIDDEN
+	end
+	for _, r in rings do
+		r.time, r.part.CFrame = 9, HIDDEN
+	end
+	if shell then
+		shell.time, shell.part.CFrame = 9, HIDDEN
 	end
 	for _, l in labels do
 		l.time = 9

@@ -1,7 +1,6 @@
 --!strict
 -- The look of every screen: chunky outlined panels and buttons, 3D icons, one type scale.
 local TweenService = game:GetService("TweenService")
-local Assets = game.ReplicatedStorage:WaitForChild("Assets")
 local Toy = game.ReplicatedStorage:WaitForChild("Toy")
 
 local Ui = {}
@@ -102,9 +101,10 @@ function Ui.paint(b: any, color: Color3)
 end
 
 local VIEWS: { [string]: { CFrame } } = {
-	Coin = { CFrame.Angles(0, math.rad(152), 0) }, Gem = { CFrame.Angles(math.rad(8), math.rad(20), 0) },
+	Coin = { CFrame.Angles(0, math.rad(152), 0) }, Gem = { CFrame.Angles(math.rad(-14), math.rad(20), 0) },
 	GunRifle = { CFrame.Angles(math.rad(10), math.rad(-68), 0) }, GunShotgun = { CFrame.Angles(math.rad(10), math.rad(-68), 0) },
-	GunMachineGun = { CFrame.Angles(math.rad(10), math.rad(-62), 0) },
+	GunMachineGun = { CFrame.Angles(math.rad(10), math.rad(-62), 0) }, GunSniper = { CFrame.Angles(math.rad(10), math.rad(-68), 0) },
+	GunRocket = { CFrame.Angles(math.rad(10), math.rad(-62), 0) },
 }
 
 local SOLDIER = { "SoldierBody", "SoldierArmsRifle", "SoldierLegL", "SoldierLegR" }
@@ -132,7 +132,7 @@ function Ui.icon(parent: Instance, name: string, props: { [string]: any }, zoom:
 		end
 		reach = group.reach
 	else
-		local p = (Toy:FindFirstChild(name) or Assets:WaitForChild(name)):Clone()
+		local p = Toy:WaitForChild(name):Clone()
 		p.CFrame = VIEWS[name][1]
 		p.Parent = v
 		reach = if name:sub(1, 3) == "Gun" then p.Size.Z * 0.46 else math.max(p.Size.Y, p.Size.Z) * 0.56

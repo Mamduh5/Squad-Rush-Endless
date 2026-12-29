@@ -178,7 +178,7 @@ local function decide(state)
 		end
 	end
 	for _, u in units:GetChildren() do
-		if (u.Name == "GruntBody" or u.Name == "BruteBody") and u.Position.Y > 0.5 and u.Position.Y < 9 then
+		if (u.Name:find("Body$") and u.Name ~= "SoldierBody") and u.Position.Y > 0.5 and u.Position.Y < 9 then
 			local d = z - u.Position.Z
 			if d > 0 and d < near then goal, near = u.Position.X, d end
 		end

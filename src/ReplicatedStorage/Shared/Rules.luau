@@ -25,6 +25,7 @@ Rules.ENEMIES = {
 -- One support tank. It joins at the same share of every stage's road. Gates never touch it:
 -- a shell's strength follows the stage and the player's weapon damage, not the army.
 Rules.TANK = {
+	name = "Support Tank", blurb = "Joins every stage", detail = "One tank rolls in early in every stage and shells whole packs. Yours forever. Gates never change it.",
 	price = 1500, at = 0.22, -- coins; share of the road
 	interval = 2.4, flight = 0.5, range = 74, splash = 5.5, dps = 0.8, -- like a weapon's dps, for everything in the splash
 }
@@ -54,7 +55,7 @@ Rules.ELITE_ROUTINES = {
 }
 
 export type Weapon = {
-	name: string, blurb: string, detail: string, price: number, order: number,
+	model: string, name: string, blurb: string, detail: string, price: number, order: number,
 	interval: number, barrels: number, pellets: number, spread: number, jitter: number,
 	range: number, speed: number, dps: number, pierce: number, push: number, armor: number,
 	grow: number, splash: number,
@@ -65,27 +66,27 @@ export type Weapon = {
 -- Brute. grow: extra barrels of a big squad. splash: radius in which every enemy is hit.
 Rules.WEAPONS = {
 	rifle = {
-		name = "Rifle", blurb = "Good at everything", detail = "Steady and accurate at every range.", price = 0, order = 1,
+		model = "Rifle", name = "Rifle", blurb = "Good at everything", detail = "Steady and accurate at every range.", price = 0, order = 1,
 		interval = 0.2, barrels = 5, pellets = 1, spread = 0, jitter = 0, grow = 1, splash = 0,
 		range = 74, speed = 170, dps = 1, pierce = 0, push = 0, armor = 1,
 	},
 	shotgun = {
-		name = "Shotgun", blurb = "Breaks crowds", detail = "Wide blasts go through two enemies and knock them back. Short range.", price = 300, order = 2,
+		model = "Shotgun", name = "Shotgun", blurb = "Breaks crowds", detail = "Wide blasts go through two enemies and knock them back. Short range.", price = 300, order = 2,
 		interval = 0.5, barrels = 4, pellets = 5, spread = 20, jitter = 0, grow = 1, splash = 0,
 		range = 47, speed = 150, dps = 1.75, pierce = 1, push = 0.6, armor = 0.9,
 	},
 	machinegun = {
-		name = "Machine Gun", blurb = "Shreds armor", detail = "Never stops firing. +40% damage to crates, Heavies and the Brute.", price = 1000, order = 3,
+		model = "MachineGun", name = "Machine Gun", blurb = "Shreds armor", detail = "Never stops firing. +40% damage to crates, Heavies and the Brute.", price = 1000, order = 3,
 		interval = 1 / 12, barrels = 4, pellets = 1, spread = 0, jitter = 4, grow = 1, splash = 0,
 		range = 60, speed = 160, dps = 1.42, pierce = 0, push = 0, armor = 1.4,
 	},
 	sniper = {
-		name = "Sniper", blurb = "Hits a whole line", detail = "Longest range. Each shot goes through five enemies in a row. Slow.", price = 2200, order = 4,
+		model = "Sniper", name = "Sniper", blurb = "Hits a whole line", detail = "Longest range. Each shot goes through five enemies in a row. Slow.", price = 2200, order = 4,
 		interval = 0.9, barrels = 4, pellets = 1, spread = 0, jitter = 0, grow = 0.75, splash = 0,
 		range = 98, speed = 330, dps = 1.35, pierce = 4, push = 0, armor = 1.2,
 	},
 	rocket = {
-		name = "Rocket Launcher", blurb = "Blows up packs", detail = "Every rocket hits all enemies around it. Very slow, weak against one target.", price = 3600, order = 5,
+		model = "Rocket", name = "Rocket Launcher", blurb = "Blows up packs", detail = "Every rocket hits all enemies around it. Very slow, weak against one target.", price = 3600, order = 5,
 		interval = 1, barrels = 3, pellets = 1, spread = 0, jitter = 0, grow = 0.5, splash = 5.4,
 		range = 68, speed = 115, dps = 2.3, pierce = 0, push = 0, armor = 1,
 	},
@@ -244,6 +245,20 @@ end
 
 function Rules.startingRatio(profile: any, stage: number): number
 	return Rules.damageRatio(profile.damage, stage) * Rules.boost(profile.boosts, "damage")
+end
+
+-- The cheapest thing in the armory that the player does not own yet.
+function Rules.nextUnlock(profile: any): (string?, any)
+	local kind, item = nil :: string?, nil :: any
+	if not profile.tank then
+		kind, item = "tank", Rules.TANK
+	end
+	for name, weapon in Rules.WEAPONS do
+		if not profile.weapons[name] and (not item or weapon.price < item.price) then
+			kind, item = name, weapon
+		end
+	end
+	return kind, item
 end
 
 -------------------------------------------------------------------- arithmetic

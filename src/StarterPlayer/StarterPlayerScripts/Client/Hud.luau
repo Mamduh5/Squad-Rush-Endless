@@ -34,6 +34,9 @@ local function buildPlay()
 	ui.marcher = Ui.icon(bar, "Helmet", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.03, 0.4), Size = UDim2.fromOffset(40, 40), ZIndex = 3 })
 	Ui.icon(bar, "Brute", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.93, 0.4), Size = UDim2.fromOffset(44, 44), ZIndex = 2 })
 
+	-- Where the player's own tank will join: a promise on the road ahead.
+	ui.tankMark = Ui.icon(bar, "Tank", { Name = "TankMark", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.2, 0.35), Size = UDim2.fromOffset(42, 42), ZIndex = 2, Visible = false })
+
 	ui.boss = make("Frame", { Name = "Boss", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 40), Size = UDim2.fromOffset(520, 44), BackgroundTransparency = 1, Visible = false }, play)
 	ui.bossName = Ui.text(ui.boss, "BRUTE", 22, { Size = UDim2.new(1, 0, 0, 22), TextColor3 = Color3.fromRGB(232, 190, 255) }, 2.5)
 	local _, bossFill = Ui.bar(ui.boss, { Position = UDim2.fromOffset(0, 25), Size = UDim2.new(1, 0, 0, 19) }, Ui.PURPLE)
@@ -44,11 +47,16 @@ local function buildPlay()
 	ui.power = make("TextLabel", { Name = "Power", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -16), Size = UDim2.fromOffset(268, 62), BackgroundTransparency = 0.06, BackgroundColor3 = Ui.PANEL, TextSize = 18, RichText = true, TextXAlignment = Enum.TextXAlignment.Left }, play)
 	make("UIPadding", { PaddingLeft = UDim.new(0, 84) }, ui.power)
 	ui.guns = {}
-	for name, icon in { rifle = "GunRifle", shotgun = "GunShotgun", machinegun = "GunMachineGun" } do
-		ui.guns[name] = Ui.icon(ui.power, icon, { Position = UDim2.fromOffset(-80, -6), Size = UDim2.fromOffset(74, 74), Visible = false }, 1.15)
+	for name, w in Rules.WEAPONS do
+		ui.guns[name] = Ui.icon(ui.power, "Gun" .. w.model, { Position = UDim2.fromOffset(-80, -6), Size = UDim2.fromOffset(74, 74), Visible = false }, 1.15)
 	end
 	Ui.round(ui.power, 14)
 	ui.powerEdge = Ui.border(ui.power, 3, Ui.INK)
+	ui.tank = make("TextLabel", { Name = "Tank", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -86), Size = UDim2.fromOffset(196, 50), BackgroundTransparency = 0.06, BackgroundColor3 = Ui.PANEL, TextSize = 17, RichText = true, TextXAlignment = Enum.TextXAlignment.Left, Visible = false }, play)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 68) }, ui.tank)
+	Ui.icon(ui.tank, "Tank", { Position = UDim2.fromOffset(-66, -5), Size = UDim2.fromOffset(60, 60) }, 1.05)
+	Ui.round(ui.tank, 14)
+	ui.tankEdge = Ui.border(ui.tank, 3, Ui.INK)
 
 	local out, outFace = Ui.button(play, { Name = "Retreat", Position = UDim2.fromOffset(16, 62), Size = UDim2.fromOffset(104, 44) }, Ui.GREY, function() fire("retreat") end)
 	ui.retreat = out
@@ -66,11 +74,12 @@ local function goalCard(parent: Instance, index: number, title: string, icon: st
 	local c = make("Frame", { Position = UDim2.new((index - 1) / 3, (index - 1) * 4, 0, 0), Size = UDim2.new(1 / 3, -8, 1, 0), BackgroundColor3 = Ui.CARD }, parent)
 	Ui.round(c, 14)
 	Ui.border(c, 3)
-	Ui.icon(c, icon, { Position = UDim2.fromOffset(4, 2), Size = UDim2.fromOffset(46, 46) })
-	local name = Ui.text(c, title, 17, { Position = UDim2.fromOffset(50, 6), Size = UDim2.new(1, -54, 0, 20), TextXAlignment = Enum.TextXAlignment.Left }, 2)
+	local pic = Ui.icon(c, icon, { Position = UDim2.fromOffset(4, 2), Size = UDim2.fromOffset(46, 46) })
+	local name = Ui.text(c, title, 17, { Position = UDim2.fromOffset(50, 6), Size = UDim2.new(1, -54, 0, 20), TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true }, 2)
+	make("UITextSizeConstraint", { MaxTextSize = 17 }, name)
 	local value = make("TextLabel", { Position = UDim2.fromOffset(50, 27), Size = UDim2.new(1, -54, 0, 20), TextSize = 17, RichText = true, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Ui.SOFT }, c)
 	local _, fill = Ui.bar(c, { Position = UDim2.fromOffset(10, 54), Size = UDim2.new(1, -20, 0, 11) }, Ui.GOLD)
-	return { card = c, name = name, value = value, fill = fill }
+	return { card = c, pic = pic, name = name, value = value, fill = fill }
 end
 
 local function buildResult()
@@ -100,6 +109,16 @@ local function buildResult()
 		g.icon = Ui.icon(face, "Coin", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), Size = UDim2.fromOffset(32, 32) })
 		g.button, g.face = b, face
 		face.TextSize = 21
+	end
+	-- The third goal is whatever comes next in the armory, so it needs every picture.
+	local third = ui.goals.gun
+	third.pic:Destroy()
+	third.pics = { tank = "Tank" }
+	for name, w in Rules.WEAPONS do
+		third.pics[name] = "Gun" .. w.model
+	end
+	for name, icon in third.pics do
+		third.pics[name] = Ui.icon(third.card, icon, { Position = UDim2.fromOffset(4, 2), Size = UDim2.fromOffset(46, 46), Visible = false })
 	end
 	ui.home, ui.homeFace = Ui.button(sheet, { Name = "Home", Position = UDim2.fromOffset(14, 187), Size = UDim2.new(0.32, -14, 0, 60) }, Ui.BLUE, function() fire("lobby") end)
 	ui.homeFace.Text, ui.homeFace.TextSize = "LOBBY", 28
@@ -154,7 +173,21 @@ end
 ---------------------------------------------------------------------- playing
 local lastArmy, lastPower, lastLoot = -1, "", -1
 
-function Hud.showPlay(run: any, elite: boolean, coinBoost: number)
+-- state: nil without a tank, "soon" before it arrives, "here" once it fights
+function Hud.tank(state: string?)
+	ui.tank.Visible = state ~= nil
+	ui.tankMark.Visible = state == "soon"
+	ui.tank.Text = if state == "here" then 'Tank\n<font color="#7CF08E">In the fight!</font>' else 'Tank\n<font color="#FFE08A">On its way</font>'
+	ui.tankEdge.Color = if state == "here" then Ui.GREEN else Ui.INK
+	if state == "here" then
+		Ui.pop(ui.tank, 1.3)
+	end
+end
+
+function Hud.showPlay(run: any, layout: any, coinBoost: number)
+	local elite = layout.elite == true
+	ui.tankMark.Position = UDim2.fromScale(0.9 * layout.tankAt / layout.length, 0.35)
+	Hud.tank(if run.tank then "soon" else nil)
 	ui.result.Visible = false
 	ui.play.Visible = true
 	ui.stageText.Text = (if elite then "ELITE " else "") .. `STAGE {F(run.stage)}`
@@ -223,6 +256,7 @@ function Hud.hint(text: string?)
 	end
 	ui.hint.Visible = text ~= nil
 	-- Never over the Brute: during its fight the hint sits below the squad.
+	ui.hint.Size = UDim2.fromOffset(if ui.tall then 500 elseif ui.boss.Visible then 410 else 600, 40) -- clear of the weapon and tank
 	ui.hint.Position = if ui.boss.Visible then UDim2.new(0.5, 0, 1, if ui.tall then -126 else -58) else UDim2.new(0.5, 0, 0, if ui.tall then 118 else 70)
 end
 
@@ -257,16 +291,18 @@ function Hud.refresh(p: any)
 	end
 	set(ui.goals.army, `{F(size(p.army))} <font color="#7CF08E">→ {F(size(p.army + 1))}</font>`, if p.army < 400 then Rules.armyPrice(p.army) else nil, "MAX")
 	set(ui.goals.damage, `{F(Rules.damageShown(p.damage))} <font color="#7CF08E">→ {F(Rules.damageShown(p.damage + 1))}</font>`, Rules.damagePrice(p.damage, p.stage))
-	local gun = if not p.weapons.shotgun then "shotgun" elseif not p.weapons.machinegun then "machinegun" else nil
-	ui.gunName = gun
+	local kind, item = Rules.nextUnlock(p)
+	ui.gunName = kind
 	local g = ui.goals.gun
-	if gun then
-		local w = Rules.WEAPONS[gun]
-		g.name.Text = w.name:upper()
-		set(g, w.blurb, w.price)
+	for name, pic in g.pics do
+		pic.Visible = name == (kind or p.weapon)
+	end
+	if kind then
+		g.name.Text = item.name:upper()
+		set(g, item.blurb, item.price)
 	else
-		g.name.Text = "WEAPONS"
-		set(g, "All owned", nil, "COMPLETE")
+		g.name.Text = "ARMORY"
+		set(g, "Everything is yours", nil, "COMPLETE")
 	end
 end
 

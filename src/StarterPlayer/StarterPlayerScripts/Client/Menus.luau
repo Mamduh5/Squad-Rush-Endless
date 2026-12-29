@@ -13,7 +13,15 @@ Menus.on = {} :: { [string]: any } -- start, buy, boost, select, gems, mute, ope
 Menus.current = nil :: string?
 local make, F = Ui.make, Rules.format
 local LEFT, TOP = Enum.TextXAlignment.Left, Enum.TextYAlignment.Top
-local GUNS = { rifle = "GunRifle", shotgun = "GunShotgun", machinegun = "GunMachineGun" }
+-- Everything the armory sells, cheapest first. The tank is on the same shelf.
+local SHELF: { string } = { "tank" }
+for name in Rules.WEAPONS do
+	table.insert(SHELF, name)
+end
+local function item(name: string): any
+	return if name == "tank" then Rules.TANK else Rules.WEAPONS[name]
+end
+table.sort(SHELF, function(a, b) return item(a).price < item(b).price end)
 
 local gui: ScreenGui
 local ui: { [string]: any } = { panels = {} }
@@ -68,34 +76,105 @@ local function priceButton(parent: Instance, icon: string, props: { [string]: an
 	end }
 end
 
+-- A shelf of everything at the top, the chosen piece below with its one button.
+local function picture(name: string): string
+	return if name == "tank" then "Tank" else "Gun" .. Rules.WEAPONS[name].model
+end
 local function buildWeapons()
-	local body = panel("weapons", "WEAPON SHOP", Ui.ORANGE)
+	local body = panel("weapons", "ARMORY", Ui.ORANGE)
 	ui.weapons = {}
-	for name, w in Rules.WEAPONS do
-		local c = card(body, w.order, 3, 0, 330)
-		local border = c:FindFirstChildOfClass("UIStroke") :: UIStroke
-		local well = make("Frame", { Position = UDim2.fromOffset(10, 10), Size = UDim2.new(1, -20, 0, 82), BackgroundColor3 = Ui.WELL }, c)
-		Ui.round(well, 12)
-		Ui.icon(well, GUNS[name], { Size = UDim2.fromScale(1, 1) }, 1.9)
-		Ui.text(c, w.name, 23, { Position = UDim2.fromOffset(0, 96), Size = UDim2.new(1, 0, 0, 26) }, 2)
-		local stats = {
-			{ "Damage", w.dps / 1.75, Ui.RED }, { "Range", w.range / 74, Ui.BLUE },
-			{ "Speed", math.min(1, 0.25 + 0.0625 / w.interval), Ui.GOLD },
-		}
-		for i, s in stats do
-			make("TextLabel", { Position = UDim2.fromOffset(12, 106 + i * 21), Size = UDim2.fromOffset(62, 18), Text = s[1], TextSize = 16, TextXAlignment = LEFT, TextColor3 = Ui.SOFT }, c)
-			local _, fill = Ui.bar(c, { Position = UDim2.fromOffset(74, 110 + i * 21), Size = UDim2.new(1, -86, 0, 11) }, s[3] :: Color3)
-			fill.Size = UDim2.fromScale(s[2] :: number, 1)
-		end
-		make("TextLabel", { Position = UDim2.fromOffset(12, 196), Size = UDim2.new(1, -24, 0, 66), Text = w.detail, TextSize = 17, TextWrapped = true, TextYAlignment = TOP }, c)
-		local b = priceButton(c, "Coin", { Name = "Get_" .. name, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -20, 0, 54) }, function()
-			if profile.weapons[name] then
-				fire("select", name)
-			else
-				fire("buy", name)
-			end
+	for _, name in SHELF do
+		local b = make("TextButton", { Name = "Tile_" .. name, BackgroundTransparency = 0, BackgroundColor3 = Ui.CARD }, body)
+		Ui.round(b, 14)
+		local border = Ui.border(b, 3)
+		Ui.icon(b, picture(name), { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(92, 58) }, if name == "tank" then 1.1 else 1.5)
+		local title = Ui.text(b, item(name).name, 16, { Position = UDim2.new(0, 5, 0, 57), Size = UDim2.new(1, -10, 0, 20), TextScaled = true }, 2)
+		make("UITextSizeConstraint", { MaxTextSize = 16 }, title)
+		local state = make("TextLabel", { Position = UDim2.new(0, 0, 0, 78), Size = UDim2.new(1, 0, 0, 19), TextSize = 16 }, b)
+		b.Activated:Connect(function()
+			Menus.pick(name)
+			fire("picked")
 		end)
-		ui.weapons[name] = { price = b, border = border, card = c }
+		ui.weapons[name] = { card = b, border = border, state = state }
+	end
+	local d = make("Frame", { Name = "Detail", BackgroundColor3 = Ui.CARD }, body)
+	Ui.round(d, 16)
+	Ui.border(d, 3)
+	local well = make("Frame", { Position = UDim2.fromOffset(12, 12), BackgroundColor3 = Ui.WELL }, d)
+	Ui.round(well, 12)
+	local big = {}
+	for _, name in SHELF do
+		big[name] = Ui.icon(well, picture(name), { Size = UDim2.fromScale(1, 1), Visible = false }, 1)
+	end
+	local right = make("Frame", { BackgroundTransparency = 1 }, d)
+	local title = Ui.text(right, "", 27, { Size = UDim2.new(1, 0, 0, 28), TextXAlignment = LEFT }, 2)
+	local words = make("TextLabel", { Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 40), TextScaled = true, TextWrapped = true, TextXAlignment = LEFT, TextYAlignment = TOP }, right)
+	make("UITextSizeConstraint", { MaxTextSize = 18 }, words)
+	local bars = {}
+	for i, s in { { "Damage", Ui.RED }, { "Crowds", Ui.ORANGE }, { "Range", Ui.BLUE }, { "Speed", Ui.GOLD } } do
+		local line = make("Frame", { Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1 }, right)
+		make("TextLabel", { Size = UDim2.fromOffset(66, 16), Text = s[1], TextSize = 16, TextXAlignment = LEFT, TextColor3 = Ui.SOFT }, line)
+		local _, fill = Ui.bar(line, { Position = UDim2.fromOffset(68, 3), Size = UDim2.new(1, -72, 0, 10) }, s[2] :: Color3)
+		bars[i] = { line = line, fill = fill }
+	end
+	local get = priceButton(right, "Coin", { Name = "Get", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 52) }, function()
+		local name = ui.picked
+		if name ~= "tank" and profile.weapons[name] then
+			fire("select", name)
+		elseif name ~= "tank" or not profile.tank then
+			fire("buy", name)
+		end
+	end)
+	ui.detail = { frame = d, well = well, big = big, right = right, title = title, words = words, bars = bars, get = get }
+end
+
+-- Bars compare the shelf with itself; nothing here is a number the simulation uses.
+local function stats(name: string): { number }
+	if name == "tank" then
+		local T = Rules.TANK
+		return { T.dps / 2.3, 1, T.range / 98, 0.25 + 0.0625 / T.interval }
+	end
+	local w = Rules.WEAPONS[name]
+	return { w.dps / 2.3, if w.splash > 0 then 1 else 0.15 + 0.15 * w.pierce + 0.05 * w.pellets, w.range / 98, math.min(1, 0.25 + 0.0625 / w.interval) }
+end
+
+function Menus.pick(name: string)
+	ui.picked = name
+	local d, it = ui.detail, item(name)
+	d.title.Text, d.words.Text = it.name, it.detail
+	for other, icon in d.big do
+		icon.Visible = other == name
+	end
+	for i, share in stats(name) do
+		TweenService:Create(d.bars[i].fill, TweenInfo.new(0.2), { Size = UDim2.fromScale(share, 1) }):Play()
+	end
+	if profile then
+		Menus.shelf()
+	end
+end
+
+-- States of the shelf: equipped is gold, owned is blue, affordable is green, the rest shows its price.
+function Menus.shelf()
+	local p = profile
+	for name, view in ui.weapons do
+		local owned = if name == "tank" then p.tank == true else p.weapons[name] == true
+		local chosen, price = p.weapon == name, item(name).price
+		local ready = not owned and p.coins >= price
+		view.border.Color = if ui.picked == name then Ui.WHITE elseif chosen then Ui.GOLD else Ui.INK
+		view.card.BackgroundColor3 = if chosen then Ui.CARD:Lerp(Ui.GOLD, 0.3) elseif owned then Ui.CARD:Lerp(Ui.BLUE, 0.25) else Ui.CARD
+		view.state.Text = if chosen then "Equipped" elseif owned then "Owned" else F(price) .. " coins"
+		view.state.TextColor3 = if chosen then Ui.GOLD elseif owned then Ui.WHITE elseif ready then Color3.fromRGB(150, 255, 140) else Ui.SOFT
+	end
+	local name = ui.picked
+	local get = ui.detail.get
+	if name == "tank" then
+		get:set(if p.tank then nil else Rules.TANK.price, p.coins, "JOINS EVERY STAGE")
+	else
+		local owned = p.weapons[name]
+		get:set(if owned then nil else Rules.WEAPONS[name].price, p.coins, if p.weapon == name then "EQUIPPED" else "EQUIP")
+		if owned and p.weapon ~= name then
+			Ui.paint(get.button, Ui.BLUE)
+		end
 	end
 end
 
@@ -255,7 +334,7 @@ local function buildLobby()
 	ui.lobby = l
 	local side = make("Frame", { Name = "Side", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, -46), Size = UDim2.fromOffset(156, 226), BackgroundTransparency = 1 }, l)
 	ui.side = side
-	for i, spec in { { "weapons", "Weapons", "GunMachineGun", Ui.ORANGE }, { "upgrades", "Army", "Soldier", Ui.GREEN }, { "gems", "Gems", "Gem", Ui.PURPLE }, { "top", "Top 100", nil, Ui.BLUE } } do
+	for i, spec in { { "weapons", "Armory", "GunMachineGun", Ui.ORANGE }, { "upgrades", "Army", "Soldier", Ui.GREEN }, { "gems", "Gems", "Gem", Ui.PURPLE }, { "top", "Top 100", nil, Ui.BLUE } } do
 		local x, y = (i - 1) % 2, math.floor((i - 1) / 2)
 		local b, face = Ui.button(side, { Name = "Open_" .. spec[1] :: string, Position = UDim2.fromOffset(x * 80, y * 84), Size = UDim2.fromOffset(74, 78) }, spec[4] :: Color3, function()
 			if Menus.current == spec[1] then
@@ -304,8 +383,24 @@ function Menus.init(screen: ScreenGui)
 end
 
 function Menus.fit(tall: boolean)
-	for _, p in ui.panels do
-		p.Size = UDim2.fromOffset(if tall then 512 else 660, 408)
+	for kind, p in ui.panels do
+		p.Size = UDim2.fromOffset(if tall then 512 else 660, if tall and kind == "weapons" then 552 else 408)
+	end
+	local across = if tall then 3 else 6
+	for i, name in SHELF do
+		local column, row = (i - 1) % across, math.floor((i - 1) / across)
+		ui.weapons[name].card.Position = UDim2.new(column / across, 0, 0, row * 110)
+		ui.weapons[name].card.Size = UDim2.new(1 / across, if column == across - 1 then 0 else -8, 0, 102)
+	end
+	local d, top, side = ui.detail, if tall then 220 else 112, if tall then 150 else 196
+	d.frame.Position, d.frame.Size = UDim2.fromOffset(0, top), UDim2.new(1, 0, 1, -top)
+	d.well.Size = UDim2.new(0, side, 1, -24)
+	d.right.Position, d.right.Size = UDim2.fromOffset(side + 26, 10), UDim2.new(1, -side - 38, 1, -22)
+	d.words.Size = UDim2.new(1, 0, 0, if tall then 62 else 40)
+	for i, bar in d.bars do
+		-- Two columns when the sheet is wide and low, one when it is narrow and high.
+		bar.line.Position = if tall then UDim2.fromOffset(0, 80 + i * 18) else UDim2.new((i - 1) % 2 * 0.5, 0, 0, 78 + math.floor((i - 1) / 2) * 24)
+		bar.line.Size = if tall then UDim2.new(1, 0, 0, 16) else UDim2.new(0.5, -8, 0, 16)
 	end
 	ui.wallet.Position = UDim2.new(0.5, 0, 0, if tall then 58 else 10)
 	ui.goal.Size = UDim2.fromOffset(if tall then 460 else 470, 34)
@@ -321,9 +416,13 @@ function Menus.fit(tall: boolean)
 	ui.goal.Position = UDim2.new(0.5, 0, 1, if tall then -272 else -104)
 end
 
-function Menus.open(kind: string)
+function Menus.open(kind: string, name: string?)
 	if kind == "battle" then
 		return
+	end
+	if kind == "weapons" then
+		-- Opens on what the player is saving for, not on what they already have.
+		Menus.pick(name or Rules.nextUnlock(profile) or profile.weapon)
 	end
 	for name, p in ui.panels do
 		p.Visible = name == kind
@@ -369,11 +468,9 @@ function Menus.goalText(): string
 	if p.coins >= Rules.damagePrice(p.damage, p.stage) and p.damage < par then
 		return `<font color="#7CF08E">Upgrade ready:</font> damage is below stage {F(p.stage)}'s level`
 	end
-	for _, name in { "shotgun", "machinegun" } do
-		if not p.weapons[name] then
-			local w = Rules.WEAPONS[name]
-			return if p.coins >= w.price then `<font color="#7CF08E">You can buy the {w.name}!</font>` else `Next weapon: {w.name}, {F(w.price - p.coins)} coins to go`
-		end
+	local kind, it = Rules.nextUnlock(p)
+	if kind then
+		return if p.coins >= it.price then `<font color="#7CF08E">You can buy the {it.name}!</font>` else `Next: {it.name}, {F(it.price - p.coins)} coins to go`
 	end
 	local elite = math.ceil(p.stage / 5) * 5
 	return if elite == p.stage then "Elite stage: beat it for 10 gems" else `Elite stage {F(elite)} gives 10 gems`
@@ -385,19 +482,11 @@ function Menus.refresh(p: any)
 	local elite = Rules.isElite(p.stage)
 	ui.battleFace.Text = `BATTLE\n<font size="20">{if elite then "ELITE " else ""}STAGE {F(p.stage)}</font>`
 	ui.goal.Text = Menus.goalText()
-	local gunReady = false
-	for name, view in ui.weapons do
-		local w = Rules.WEAPONS[name]
-		local owned, chosen = p.weapons[name], p.weapon == name
-		view.border.Color = if chosen then Ui.GOLD else Ui.INK
-		view.card.BackgroundColor3 = if chosen then Ui.CARD:Lerp(Ui.GOLD, 0.2) else Ui.CARD
-		view.price:set(if owned then nil else w.price, p.coins, if chosen then "EQUIPPED" else "EQUIP")
-		if owned then
-			Ui.paint(view.price.button, if chosen then Ui.GREY else Ui.BLUE)
-		elseif p.coins >= w.price then
-			gunReady = true
-		end
+	if not ui.picked then
+		Menus.pick(p.weapon)
 	end
+	Menus.shelf()
+	local _, coming = Rules.nextUnlock(p)
 	local extra = p.boosts.army or 0
 	local function size(level: number): number
 		return Rules.startingArmy({ army = level, boosts = p.boosts })
@@ -422,7 +511,7 @@ function Menus.refresh(p: any)
 		end
 		view.price:set(next, p.gems, "MAX")
 	end
-	ui.dot_weapons.Visible = gunReady
+	ui.dot_weapons.Visible = coming ~= nil and p.coins >= coming.price
 	ui.dot_upgrades.Visible = p.coins >= math.min(price, Rules.armyPrice(p.army))
 	ui.mine.Text = Menus.standing()
 	Menus.notice(if p.saving then nil else "Your save could not be loaded. Progress in this session will not be kept.")
@@ -445,7 +534,7 @@ end
 function Menus.denied(kind: string, gems: boolean?)
 	local view = if gems then ui.boosts[kind] else ui.upgrades[kind] or ui.weapons[kind]
 	if view then
-		Ui.paint(view.price.button, Ui.RED)
+		Ui.paint(if view.price then view.price.button else ui.detail.get.button, Ui.RED)
 		task.delay(0.25, function()
 			Menus.refresh(profile)
 		end)

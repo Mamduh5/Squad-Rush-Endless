@@ -21,8 +21,8 @@ local function look()
 	local root = other and other.Character and other.Character:FindFirstChild("HumanoidRootPart")
 	local soldiers, enemies = 0, 0
 	for _, u in workspace.Units:GetChildren() do
-		if u.Name:find("^Soldier[RSM]") and u.Position.Y > -10 and root and (u.Position - root.Position).Magnitude < 16 then soldiers += 1 end
-		if u.Name == "EnemyBody" and u.Position.Y > -10 then enemies += 1 end
+		if u.Name == "SoldierBody" and u.Position.Y > -10 and root and (u.Position - root.Position).Magnitude < 16 then soldiers += 1 end
+		if (u.Name == "GruntBody" or u.Name == "RunnerBody" or u.Name == "HeavyBody") and u.Position.Y > -10 then enemies += 1 end
 	end
 	local tags = {}
 	for _, t in player.PlayerGui:GetChildren() do if t.Name == "Tag" and t.Enabled then table.insert(tags, (t.TextLabel.Text)) end end

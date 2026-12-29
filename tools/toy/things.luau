@@ -263,7 +263,8 @@ function T.Chest(b) -- a jewellery box: 9 wide, open toward -Z
 	for i, g in { { -2.6, 0.8, 0.9 }, { -0.9, -0.4, 1.15 }, { 1.1, 0.9, 1.3 }, { 2.9, -0.5, 0.95 }, { 0.3, 1.6, 1 } } do
 		b.at = C(g[1], 4.2 + g[3] * 0.5, g[2]) * A(0.25 * (i % 3 - 1), i, 0.3 * (i % 2 * 2 - 1))
 		local s = g[3]
-		b:lathe(C(), { { 0, -s }, { 0.92 * s, 0.1 * s, nil, true }, { 0.92 * s, 0.22 * s, CREAM, true }, { 0.6 * s, 0.6 * s, CREAM, true } }, 8, ({ rgb(80, 200, 255), rgb(232, 130, 255), rgb(120, 230, 120), rgb(255, 120, 150) })[i % 4 + 1], { glow = true })
+		local hue = ({ rgb(40, 160, 255), rgb(206, 84, 255), rgb(60, 206, 90), rgb(255, 70, 120) })[i % 4 + 1]
+		b:lathe(C(), { { 0, -s }, { 0.92 * s, 0.1 * s, hue:Lerp(CREAM, 0.25), true }, { 0.92 * s, 0.22 * s, hue:Lerp(CREAM, 0.45), true }, { 0.6 * s, 0.6 * s, hue:Lerp(CREAM, 0.6), true } }, 8, hue, { glow = true })
 	end
 	b.at = C()
 end
@@ -276,7 +277,7 @@ function T.Board(b) -- a chalkboard between two pencils: 22 wide, 17 high, face 
 	b:box(C(0, 8.7, -0.3), V(20.6, 13.6, 0.3), 0.05, rgb(34, 62, 56))
 	b:box(C(0, 1.4, -1.1), V(20, 0.4, 1.8), 0.1, WOOD2)
 	for i, c in { PINK, YELLOW, CREAM } do b:drum(C(-7 + i * 2.6, 1.8, -1.1) * A(0, 0.4 * i, 0) * LAY, 0.24, 1.9, c, 8, 0.05) end
-	b:cut(C(0, 18.4, -0.1), Kit.star(2.1), 0.7, 0.14, YELLOW)
+	b:cut(C(0, 17, -0.2), Kit.star(2.1), 0.7, 0.14, YELLOW)
 end
 return T
 end

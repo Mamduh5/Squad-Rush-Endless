@@ -6,7 +6,7 @@ local Toy = game.ReplicatedStorage:WaitForChild("Toy")
 
 local Leader = {}
 local player = Players.LocalPlayer
-local GUNS = { rifle = "GunRifle", shotgun = "GunShotgun", machinegun = "GunMachineGun" }
+local Rules = require(game.ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Rules"))
 local CLIPS = {
 	R15 = { run = 507767714, aim = 507766388, cheer = 507770677, hold = 507768375 },
 	R6 = { run = 180426354, aim = 180435571, cheer = 129423030, hold = 182393478 },
@@ -66,7 +66,7 @@ function Leader.build(weapon: string)
 	copy.Parent = workspace
 	model = copy
 	grip = copy:FindFirstChild("RightGripAttachment", true) :: Attachment?
-	local held = Toy[GUNS[weapon]]:Clone()
+	local held = Toy["Gun" .. Rules.WEAPONS[weapon].model]:Clone()
 	local rest: CFrame = held:GetAttribute("Rest")
 	held.Size *= HELD
 	hold = rest.Rotation + rest.Position * HELD

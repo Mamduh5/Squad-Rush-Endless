@@ -9,6 +9,14 @@ return {
 		rifle = { id = 9114727268, volume = 0.22, voices = 4, vary = 0.05, to = 0.6 },
 		machinegun = { id = 9114727096, volume = 0.15, voices = 6, speed = 1.2, vary = 0.07, to = 0.4 },
 		shotgun = { id = 9117399569, volume = 0.4, voices = 3, speed = 0.72, vary = 0.05 },
+		sniper = { id = 9114727268, volume = 0.5, voices = 3, speed = 0.52, vary = 0.03 },
+		rocket = { id = 9117399569, volume = 0.3, voices = 3, speed = 1.35, vary = 0.05, to = 0.7 },
+		blast = { id = 9117399569, volume = 0.4, voices = 4, speed = 0.5, vary = 0.08 },
+		tank = { id = 9117399569, volume = 0.55, voices = 2, speed = 0.38, vary = 0.04 },
+		shellHit = { id = 9113524242, volume = 0.55, voices = 2, speed = 1.05, vary = 0.06 },
+		arrive = { id = 9045751375, volume = 0.5, voices = 1, vary = 0 }, -- 1812 Overture sting (APM Music)
+		engine = { id = 9120225609, volume = 0.6, voices = 1, speed = 0.8, vary = 0 }, -- a real wind-up toy
+		heavyDown = { id = 9116728705, volume = 0.6, voices = 2, vary = 0.08 },
 		hit = { id = 9117969584, volume = 0.14, voices = 4, speed = 1.3, vary = 0.12 },
 		kill = { id = 9113480917, volume = 0.4, voices = 4, speed = 1.15, vary = 0.14 },
 		loss = { id = 9117969717, volume = 0.45, voices = 3, vary = 0.1 },

@@ -29,21 +29,29 @@ local function soldier(gun: string): any
 end
 local FIVE = { "body", "legL", "legR", "armL", "armR" }
 local KINDS: { [string]: any } = {
-	rifle = soldier("Rifle"), shotgun = soldier("Shotgun"), machinegun = soldier("MachineGun"),
-	enemy = limbs("Grunt", FIVE),
+	grunt = limbs("Grunt", FIVE), runner = limbs("Runner", { "body", "legL", "legR" }), heavy = limbs("Heavy", FIVE),
 	boss = limbs("Brute", { "body", "legL", "legR", "armL", "armR", "key" }),
 	king = limbs("Brute", ROLES),
 }
 local SOLDIER = { legL = V(-0.29, 1.05, 0), legR = V(0.29, 1.05, 0), arms = V(0, 1.8, 0) }
 local BRUTE = { legL = V(-0.5, 1.1, 0), legR = V(0.5, 1.1, 0), armL = V(-1.2, 2.14, 0), armR = V(1.2, 2.14, 0) }
 local PIVOTS: { [string]: any } = {
-	rifle = SOLDIER, shotgun = SOLDIER, machinegun = SOLDIER,
-	enemy = { legL = V(-0.32, 0.9, 0), legR = V(0.32, 0.9, 0), armL = V(-0.76, 1.72, 0), armR = V(0.76, 1.72, 0) },
+	runner = { legL = V(-0.34, 0.74, 0.12), legR = V(0.34, 0.74, 0.12) },
+	heavy = { legL = V(-0.58, 0.88, 0.05), legR = V(0.58, 0.88, 0.05), armL = V(-1.34, 2.2, 0), armR = V(1.34, 2.2, 0) },
+	grunt = { legL = V(-0.32, 0.9, 0), legR = V(0.32, 0.9, 0), armL = V(-0.76, 1.72, 0), armR = V(0.76, 1.72, 0) },
 	boss = BRUTE, king = BRUTE,
 }
-local CROWD = { rifle = true, shotgun = true, machinegun = true, enemy = true }
+local CROWD = { grunt = true, runner = true }
+for name, weapon in Rules.WEAPONS do
+	KINDS[name], PIVOTS[name], CROWD[name] = soldier(weapon.model), SOLDIER, true
+end
+-- Legs: steps per second, stride, sideways roll. A Runner scurries, a Heavy stomps.
+local GAIT: { [string]: { number } } = {
+	grunt = { 11, 0.8, 0.09 }, runner = { 21, 1.05, 0.05 }, heavy = { 6.5, 0.5, 0.13 }, boss = { 5, 0.8, 0.09 }, king = { 5, 0.8, 0.09 },
+}
+local SHADOW = { runner = 2.2, heavy = 3.7 }
 local KEY = C(0, 2.0, 0.75) * A(0.42, 0, 0) -- where the Brute's wind-up key sits
-Units.SCALE = { enemy = 1.12, boss = 2.75, king = 2.95 }
+Units.SCALE = { grunt = 1.12, runner = 1.2, heavy = 1.35, boss = 2.75, king = 2.95 }
 Units.elite = false -- an elite stage's Brute wears a crown
 
 local pools: { [string]: { any } } = {}
@@ -53,13 +61,13 @@ Units.made = 0
 local function newRig(kind: string): any
 	local scale = Units.SCALE[kind] or 1
 	local rig: any = { kind = kind, pieces = {}, scale = scale, flash = 0 }
-	local heavy = kind == "boss" or kind == "king"
+	local big = kind == "boss" or kind == "king"
 	for role, name in KINDS[kind] do
 		local p = Assets[name]:Clone()
 		local rest: CFrame = p:GetAttribute("Rest")
 		local pivot = (PIVOTS[kind][role] or Vector3.zero) * scale
 		p.Size *= scale
-		p.CastShadow = heavy
+		p.CastShadow = big
 		p.CFrame = HIDDEN
 		p.Parent = folder
 		table.insert(rig.pieces, { part = p, role = role, pivot = C(pivot), rest = C(-pivot) * (rest.Rotation + rest.Position * scale) })
@@ -72,12 +80,13 @@ local function newRig(kind: string): any
 			end
 		end
 	end
-	if not heavy then
+	if not big then
+		local wide = SHADOW[kind] or 1.9
 		-- A soft disc instead of a real shadow: a crowd of real ones halves the frame rate.
 		local disc = Instance.new("Part")
 		disc.Name = "Shadow"
 		disc.Shape = Enum.PartType.Cylinder
-		disc.Size = V(0.04, 1.9, 1.9)
+		disc.Size = V(0.04, wide, wide)
 		disc.Color, disc.Transparency, disc.Material = Color3.fromRGB(18, 22, 40), 0.62, Enum.Material.SmoothPlastic
 		disc.Anchored, disc.CanCollide, disc.CanQuery, disc.CanTouch, disc.CastShadow = true, false, false, false, false
 		disc.CFrame = HIDDEN
@@ -95,8 +104,8 @@ function Units.take(kind: string): any
 end
 
 -- Build the pools a few models per frame, so the first stage does not stutter.
-function Units.warm()
-	for _, want in { { "rifle", Rules.MAX_VISIBLE }, { "enemy", Rules.MAX_ENEMIES }, { "boss", 1 } } do
+function Units.warm(gun: string)
+	for _, want in { { gun, Rules.MAX_VISIBLE }, { "grunt", 44 }, { "runner", 18 }, { "heavy", 7 }, { "boss", 1 } } do
 		local kind = want[1]
 		for i = 1, want[2] do
 			Units.give(newRig(kind))
@@ -333,6 +342,9 @@ end
 
 -- aim: sideways angle of the turret toward its target
 function Units.drawTank(root: CFrame, dt: number, moving: boolean, clock: number, aim: number)
+	if tank == nil then
+		Units.escort = 0
+	end
 	if not tank then
 		return
 	end
@@ -413,8 +425,8 @@ function Units.drawEnemies(list: { any }, alpha: number, dt: number, clock: numb
 		end
 		local view = enemies[e.id]
 		if not view then
-			local kind = if not e.boss then "enemy" elseif Units.elite then "king" else "boss"
-			view = { rig = Units.take(kind), phase = (e.id * 1.7) % 6.28, x = e.x, z = e.z, age = 0, push = 0, seen = 0 }
+			local kind = if not e.boss then e.role elseif Units.elite then "king" else "boss"
+			view = { rig = Units.take(kind), phase = (e.id * 1.7) % 6.28, x = e.x, z = e.z, age = 0, push = 0, seen = 0, lift = 0, lean = 0 }
 			enemies[e.id] = view
 		end
 		view.seen = clock
@@ -423,13 +435,13 @@ function Units.drawEnemies(list: { any }, alpha: number, dt: number, clock: numb
 		local z = view.z + (e.z - view.z) * alpha
 		local running = e.z - squadZ < Rules.AGGRO
 		view.push = math.max(0, view.push - dt * 6)
-		local rate = if e.boss then 5 else 11
+		local gait = GAIT[view.rig.kind]
 		if e.boss and e.state ~= "walk" then
 			running = false
 		end
-		local t = clock * (if running then rate else 2.5) + view.phase
-		local amount = if running then 0.8 else 0.08
-		local lift, lean, roll = 0, 0, math.sin(t) * 0.09
+		local t = clock * (if running then gait[1] else 2.5) + view.phase
+		local amount = if running then gait[2] else 0.08
+		local lift, lean, roll = 0, 0, math.sin(t) * gait[3]
 		if e.boss then
 			-- Fists go up for the whole warning and come down with the slam.
 			if e.state == "warn" then
@@ -437,6 +449,8 @@ function Units.drawEnemies(list: { any }, alpha: number, dt: number, clock: numb
 				lift = 2.5 * (1 - (1 - k) ^ 2)
 				lean = 0.24 * k
 				roll = math.sin(clock * 46) * 0.02 * k
+			elseif e.state == "again" then
+				lift, lean = 1.6, 0.1 -- already swinging back up for the second slam
 			elseif e.state == "rest" or e.state == "stun" then
 				local k = math.min(1, e.clock / 0.09)
 				local back = math.clamp((e.clock - 0.45) / 0.4, 0, 1)
@@ -447,11 +461,15 @@ function Units.drawEnemies(list: { any }, alpha: number, dt: number, clock: numb
 					roll = math.sin(clock * 7) * 0.13 * back
 				end
 			end
+			local quick = 1 - math.exp(-34 * dt)
+			view.lift += (lift - view.lift) * quick
+			view.lean += (lean - view.lean) * quick
+			lift, lean = view.lift, view.lean
 		end
 		cool(view.rig, dt)
 		local rise = math.min(1, view.age * 3)
-		local root = C(x, (rise - 1) * 3 * view.rig.scale, -z - view.push * (if e.boss then 0.2 else 0.5)) * A(0, math.pi + math.sin(t * 0.5) * 0.08, 0)
-		pose(view.rig, root, math.sin(t) * amount, math.abs(math.cos(t)) * 0.16 * view.rig.scale * amount, A(view.push * (if e.boss then 0.05 else 0.28) + lean, 0, roll), math.sin(t) * 0.22 * amount, lift, clock * (if e.state == "warn" then 14 elseif e.state == "stun" then 0.4 else 2.2))
+		local root = C(x, (rise - 1) * 3 * view.rig.scale, -z - view.push * (if CROWD[view.rig.kind] then 0.5 else 0.15)) * A(0, math.pi + math.sin(t * 0.5) * 0.08, 0)
+		pose(view.rig, root, math.sin(t) * amount, math.abs(math.cos(t)) * 0.16 * view.rig.scale * amount, A(view.push * (if CROWD[view.rig.kind] then 0.28 else 0.05) + lean, 0, roll), math.sin(t) * 0.22 * amount, lift, clock * (if e.state == "warn" then 14 elseif e.state == "stun" then 0.4 else 2.2))
 	end
 	for id, view in enemies do
 		if view.seen ~= clock then
@@ -475,21 +493,21 @@ function Units.hitEnemy(id: number)
 	local view = enemies[id]
 	if view then
 		view.push = 1
-		-- The Brute is hit all the time: he blinks now and then instead of glowing throughout.
-		if view.rig.kind == "enemy" then
+		-- The Brute and the Heavies are hit all the time: they blink now and then instead of glowing throughout.
+		if CROWD[view.rig.kind] then
 			flash(view.rig, 0.07)
-		elseif os.clock() - (view.blink or 0) > 0.22 then
+		elseif os.clock() - (view.blink or 0) > (if view.rig.kind == "heavy" then 0.12 else 0.22) then
 			view.blink = os.clock()
 			flash(view.rig, 0.045)
 		end
 	end
 end
 
-function Units.killEnemy(id: number, x: number, z: number, boss: boolean, squashed: boolean?)
+function Units.killEnemy(id: number, x: number, z: number, boss: boolean, squashed: boolean?, idle: boolean?)
 	local view = enemies[id]
 	if view then
 		enemies[id] = nil
-		fall(view.rig, C(x, 0, -z) * A(0, math.pi, 0), if boss then V(0, 9, -7) elseif squashed then V(math.random(-9, 9), 13, -5) else V(math.random(-5, 5), 12, -17), boss)
+		fall(view.rig, C(x, 0, -z) * A(0, math.pi, 0), if boss then V(0, 9, -7) elseif idle then V(0, 5, -3) elseif view.rig.kind == "heavy" then V(math.random(-2, 2), 8, -8) elseif squashed then V(math.random(-9, 9), 13, -5) else V(math.random(-5, 5), 12, -17), boss)
 	end
 end
 
