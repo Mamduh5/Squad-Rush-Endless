@@ -60,7 +60,7 @@ A playable game is the scripts of a commit plus a model snapshot of the same ver
 
 1. `git checkout <commit or tag>` (`v0.1` is the accepted prototype), then sync with `false`.
 2. `python tools/snapshot.py restore v0.2-models` (or `v0.1-assets`), then in Edit run `tools/restore.luau` the way the sync script is run, with `true` to replace or `false` to only compare. Delete `tools/restore.luau` afterwards. Without the server: in Studio, insert the `.rbxm` from a file, then move `Assets` to ReplicatedStorage and `Lobby` to Workspace.
-3. Save. Roblox also keeps the place's own version history; version 41 is the published V0.2, 25 is the V0.1 the owner tested on a phone.
+3. Save. Roblox also keeps the place's own version history; version 44 is the published V0.2, 25 is the V0.1 the owner tested on a phone.
 
 New snapshot, in Edit: `SerializationService:SerializeInstancesAsync({ReplicatedStorage.Assets, workspace.Lobby})`, `EncodingService:CompressBuffer(…, Zstd, 19)`, `Base64Encode`, keep the text in `_G.snap`, return it in pieces of 95,000 characters as `S<n>|…|E`, then run `python tools/snapshot.py <name> <folder with the saved pieces> <pieces>`.
 

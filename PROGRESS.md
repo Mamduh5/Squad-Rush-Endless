@@ -2,7 +2,7 @@
 
 ## Status
 
-**V0.2, "The Roblox Experience Update", is published for private testing.** The owner published it on 2026-12-29 as place version 41, from the saved release candidate (version 40). Roblox's record shows the experience as **private**. Version 44 is saved but not published: it fixes the second Brute (below).
+**V0.2, "The Roblox Experience Update", is published for private testing.** The owner published it on 2026-12-29 as place version 41, and the same day version 44, which fixes the second Brute (below). Roblox's record shows the experience as **private**.
 
 - The owner played V0.1 on a physical phone on 2026-12-29: technically accepted, but it felt like a browser game inside Roblox. V0.2 answers that. **V0.2 has not run on a physical phone.**
 - Place `112856657506415`, universe `10796733910`. Restoring: `AGENTS.md`, "Recovery".
