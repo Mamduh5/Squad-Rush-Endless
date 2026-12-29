@@ -5,6 +5,7 @@ Everything here is development only. `tools/sync.luau` run with `false` strips i
 - `stages.luau` (Edit): headless win rates, survivors, validation cost. Run with `loadstring(HttpService:GetAsync("http://localhost/file/qa/stages.luau"))({from=1,to=40})`.
   `weapons = true` compares all weapons and the tank.
 - `layouts.luau` (Edit): geometry, determinism and gate audit over many stages. Same call, `({from=1,to=1500,budget=45})` or `({stages={...}})`.
+- `choices.luau` (Edit): does thinking beat greed, fear or always one side; how long is the road empty. `danger.luau` (Edit): do owners of good equipment still lose soldiers, and does a squad that stops steering lose. Call both with `({})`.
 - `career.luau` (Edit): whole careers on earned coins for different skills and ways to upgrade. `boss.luau` (Edit): whether the Brute threatens and dodging pays.
 - `place/ServerScriptService/QA/DuoHost.server.luau` with `Duo.client.luau`: two real clients in one lobby. In Edit, after a sync with `true`: `return game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(2, "duo")` (about 3 minutes; `"walk"` stops after the lobby part). It returns the report.
 - `place/ServerScriptService/QA/ServerTest.luau` (Play, Server): `.checks()` for security and saving on an in-memory store.

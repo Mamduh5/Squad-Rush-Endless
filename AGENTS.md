@@ -48,7 +48,7 @@ Pass `true` to add the QA helpers for a playtest. **Always sync with `false` bef
 
 All models are our own, written as code and stored as mesh assets in the owner's account. Run the files of `tools/toy/` in Edit the way the sync script is run:
 
-1. `kit` is the builder; `guns`, `units` and `things` hold the models. After an edit run `bake` with a list of names (`({"GunRifle"})`), then `show`, and look at `Workspace.ToyShow` near z = -600.
+1. `kit` is the builder; `guns`, `units`, `things` and `places` (desk, railway, road pieces) hold the models. After an edit run `bake` with a list of names (`({"GunRifle"})`), then `show`, and look at `Workspace.ToyShow` near z = -600.
 2. `publish` uploads what was baked. Every upload is a new permanent asset, so publish only finished models. Put the new ids into `assets.luau`, set the folder's `Count` attribute to the number of toys (the client waits for that many), delete `Workspace.ToyShow`.
 3. `restore` rebuilds the whole folder from `assets.luau`.
 
@@ -56,7 +56,7 @@ A baked model that was not published looks right in Edit but is missing in a pla
 
 ## Verifying
 
-1. After generator or balance changes run `qa/layouts.luau` and `qa/stages.luau` in Edit.
+1. After generator or balance changes run `qa/layouts.luau`, `qa/stages.luau`, `qa/choices.luau` and `qa/danger.luau` in Edit.
 2. After server changes run `ServerTest.checks()` in a playtest on the Server.
 3. After changes to the lobby, session or remotes run the two-player test (`qa/README.md`).
 4. After anything visible, watch `QA.Player` play and look at captures. A passing check is not evidence that the game feels good.
@@ -68,9 +68,9 @@ Studio sessions use an in-memory profile store, so tests can never touch live da
 
 A playable game is the scripts of a commit plus a model snapshot of the same version.
 
-1. `git checkout <commit or tag>` (`v0.1` prototype, `v0.2` Roblox Experience, `v0.3-rc` Toy Army, the published one), then sync with `false`.
-2. `python tools/snapshot.py restore v0.3-models` (`v0.2-models`, `v0.1-assets`), then in Edit run `tools/restore.luau` the way the sync script is run, with `true` to replace or `false` to only compare. Delete `tools/restore.luau` afterwards. Without the server: in Studio, insert the `.rbxm` from a file, then move `Toy` (before V0.3: `Assets`) to ReplicatedStorage and `Lobby` to Workspace. Going back to V0.2, also delete `ReplicatedStorage.Toy`.
-3. Save. Roblox also keeps the place's own version history; version 65 is the published V0.3, 44 V0.2, 25 the V0.1 the owner tested on a phone.
+1. `git checkout <commit or tag>` (`v0.1` prototype, `v0.2` Roblox Experience, `v0.3-rc` Toy Army, the published one, `v0.4-rc` Battlefield Evolution), then sync with `false`.
+2. `python tools/snapshot.py restore v0.4-models` (`v0.3-models`, `v0.2-models`, `v0.1-assets`), then in Edit run `tools/restore.luau` the way the sync script is run, with `true` to replace or `false` to only compare. Delete `tools/restore.luau` afterwards. Without the server: in Studio, insert the `.rbxm` from a file, then move `Toy` (before V0.3: `Assets`) to ReplicatedStorage and `Lobby` to Workspace. Going back to V0.2, also delete `ReplicatedStorage.Toy`.
+3. Save. Roblox also keeps the place's own version history; version 79 is the V0.4 candidate, 65 the published V0.3, 44 V0.2, 25 the V0.1 the owner tested on a phone.
 
 New snapshot, in Edit: `SerializationService:SerializeInstancesAsync({ReplicatedStorage.Toy, workspace.Lobby})`, `EncodingService:CompressBuffer(…, Zstd, 19)`, `Base64Encode`, keep the text in `_G.snap`, return it in pieces of 95,000 characters as `S<n>|…|E`, then run `python tools/snapshot.py <name> <folder with the saved pieces> <pieces>`.
 

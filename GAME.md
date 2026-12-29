@@ -1,6 +1,6 @@
 # Squad Rush Endless: design
 
-A 3D auto-shooter for Roblox, played with a **toy army** on a bedroom floor. Your avatar leads a squad of plastic soldiers down a play-mat road; everyone shoots by themselves and you only steer. Grow the squad through gates and crates, beat the Brute, spend the coins, go further. There is no last stage. The world, models, interface and code are original; only the genre idea (the army-growing shooter seen in mobile ads) is borrowed.
+A 3D auto-shooter for Roblox, played with a **toy army** in the rooms of a house. Your avatar leads a squad of plastic soldiers down a road of toys; everyone shoots by themselves and you only steer. Grow the squad through gates and crates, beat the Brute, spend the coins, go further. There is no last stage. The world, models, interface and code are original; only the genre idea (the army-growing shooter seen in mobile ads) is borrowed.
 
 ## Loop
 
@@ -15,7 +15,7 @@ The Toy Army headquarters: a ring of oversized toys around the arrival point. Pl
 | Permanent (saved) | Only for the stage |
 |---|---|
 | Coins, gems, highest stage | Soldiers from gates and crates |
-| Weapons owned, weapon equipped | +25% power from crates |
+| Weapons owned, weapon equipped | Extra power from crates (+25% to +50%) |
 | The support tank, once bought | Its place in the stage: it joins anew every time |
 | Starting squad, weapon damage | Casualties |
 | Gem boosts | Progress along the road |
@@ -23,14 +23,16 @@ The Toy Army headquarters: a ring of oversized toys around the arrival point. Pl
 ## Rules
 
 - **Steering** is the only control in a stage: mouse, touch drag, A/D or arrows, gamepad stick.
-- **Army** is a number. At most 45 soldiers are drawn; the badge shows the true count.
-- **Gates** span the road. The one your avatar runs through counts, at that moment; the road in front of it lights up. Each row resolves once. Division rounds down. A gate never leaves fewer than 1 soldier. The best number is not always the best route: packs wait behind some, barricades stand in front of others.
-- **Crates** show their reward and durability. Shoot one open for soldiers or +25% power. Walking into an unopened crate costs soldiers.
+- **Army** is a number. At most 60 soldiers are drawn, in a marching block that grows wider and longer (soldiers get slightly smaller above 30 and 45) and carries more flags; the badge shows the true count.
+- **Gates** span the road. The one your avatar runs through counts, at that moment; the road in front of it lights up. Each row resolves once. Division rounds down. A gate never leaves fewer than 1 soldier. The best number is not always the best route: packs wait behind some, barricades stand in front of others. A **SHOOT ME!** gate counts up while it is shot, one step per projectile, and shows how far it can go. A red gate that leads to a power crate says so.
+- **Crates** show their reward and durability. Shoot one open for soldiers, coins or power. Walking into an unopened crate costs soldiers; if it was more than half broken it still pays half.
+- **The road itself** changes: a **divider** makes the squad choose a side (arrows announce it), a **bridge** is narrow, a **block wall** must be shot through at its weak place, a **train** (railway only) crosses after a red warning on its rails.
+- **Packs** show their strength by their size, and a skull marks one stronger than its reward suggests.
 - **Barricades** cannot be shot. Go around.
 - **Enemies** are wind-up toys. Each costs soldiers when it reaches the squad and drops coins when shot. **Grunt**: the ordinary robot. **Runner** (from stage 4): a mouse, twice as fast, falls easily. **Heavy** (from stage 7): a walking safe, slow, takes five times the fire, bites three times as hard, often stands guard.
-- **The Brute** ends every stage. He stops at a distance, marks part of the road red, and slams it (warning 1.25 s, later at least 0.8 s). His routine depends on the stage: one lane; two lanes (from 6); the squad's whole side (from 8); a double slam that follows the squad (from 11); all of them (from 16). Elites start mixing earlier. Being hit costs a large share of the squad. Dodging stuns him for 1.8 s, during which he takes double damage. After seven attacks every slam covers two lanes, so a fight always ends. Once he falls, nothing attacks any more. Every fifth stage is an elite with a tougher Brute.
-- **Weapons**, bought once with coins and kept: Rifle (free; accurate, good range), Shotgun (300; short wide blasts that pierce and push back), Machine Gun (1,000; never stops, +40% against crates, Heavies and the Brute), Sniper (2,200; longest range, each shot goes through five enemies in a row, slow), Rocket Launcher (3,600; hits everything around the impact, very slow, weak against one target).
-- **The support tank** (900 coins, kept) rolls in after 22% of every stage, marked on the progress bar, drives in the middle of the squad and shells the thickest pack every 1.8 s. Its strength follows the stage and the player's weapon damage, never the army, so gates cannot multiply it. There is only ever one.
+- **The Brute** ends every stage. He stops at a distance, marks part of the road red, and slams it (warning 1.25 s, later at least 0.8 s). His routine depends on the stage: one lane; two lanes (from 6); the squad's whole side (from 8); a double slam that follows the squad (from 11); all of them (from 16). Elites start mixing earlier. Being hit costs a large share of the squad, and every further hit costs more (x1, x2.2, x3.5). Dodging stuns him for 1.8 s, during which he takes 60% more damage. At half health, in stages where his routine changes, he stops, roars, turns red and gets harder. After seven attacks every slam covers two lanes, so a fight always ends. Once he falls, nothing attacks any more. Every fifth stage is an elite with a tougher Brute.
+- **Weapons**, bought once with coins and kept: Rifle (free; accurate, good range), Shotgun (300; short wide blasts that pierce and push back), Machine Gun (1,000; never stops, +40% against crates, Heavies and the Brute), Sniper (2,200; longest range, each shot goes through five enemies in a row, slow), Rocket Launcher (3,600; hits everything around the impact, very slow, weak against one target: 35% less against crates, Heavies and the Brute).
+- **The support tank** (900 coins, kept) rolls in during the first seconds of every stage, drives at the front of the squad with soldiers on both sides and shells the thickest pack every 1.7 s. Its strength follows the stage and the player's weapon damage, never the army, so gates cannot multiply it. There is only ever one.
 - Defeat never removes progress. Retreating or leaving mid-stage pays nothing.
 
 ## Formulas
@@ -47,12 +49,16 @@ All numbers are in `Rules.luau` and `Stage.luau`. `s` is the stage, `L` an upgra
 | scale | (9 + s) / 10 |
 | Coins from enemies | 60 x scale x share of enemies destroyed; kept after a defeat |
 | Victory bonus | 75 x scale x (1.6 if elite) x (0.8 + 0.4 x surviving share of the expected army) |
-| Difficulty | (0.47 + 0.94 x (1 - 1 / (1 + (s - 1) / 11))) x {0.94, 1, 1.05, 1, 1.14} by position in each five stages |
-| Expected weapon | 1, rising to 1.35 between stages 4 and 18 |
+| Difficulty | (0.59 + 0.6 x (1 - 1 / (1 + (s - 1) / 11))) x {0.94, 1, 1.05, 1, 1.14} by position in each five stages |
+| Expected weapon | 1, +0.4 from stage 4 to 16, +0.4 to stage 40, +0.25 to stage 60 (better weapons and the tank) |
 
 **How they relate.** The generator walks through a stage tracking an *expected army*: it starts at the army a player reaches by spending 35% of ordinary income on it, and moves with each gate, crate and fight. Enemy health is written in seconds of fire from that expected army, times difficulty. Gate and crate rewards are fractions of it. So numbers grow forever while the length and shape of a fight stay human.
 
 Damage is priced by how far ahead of the stage you are: keeping pace costs roughly the same share of income at any stage, getting far ahead becomes expensive, catching up is cheap. Difficulty never looks at what the player has bought, so an upgrade always makes the same stage easier.
+
+## Battlefields
+
+Five stages each, in turn: **Bedroom Floor** (1 to 5), **Study Desk** (6 to 10), **Toy Railway** (11 to 15), then again in another light. Every stage crosses three stretches with their own road and a gateway with a name (such as Notebook, Cardboard Pass, Blueprint). The result sheet names the next elite and the next battlefield. Scenery stays beside the road; only dividers, bridges, walls, barricades and trains affect play. Signs over the road fade before they could cover it.
 
 ## Gems
 
@@ -72,7 +78,7 @@ One global ranking by highest completed stage. A score comes only from a saved p
 
 ## Endless generation
 
-`Stage.generate(stage, relief)` is a pure function of stage number, generator version and relief. It draws its *beats* from fifteen kinds, with rules about order: horde, gates, guarded gates, crates, bait, barricades, squeeze, toll, rush, recovery, stampede (Runners), phalanx (Heavies in front), vault (Heavies guarding a reward), slalom (barricades left and right), armory (soldiers or power). Each beat then rolls positions, formation, gate types and values. The same stage always gives the same layout, so a retry is the same problem.
+`Stage.generate(stage, relief)` is a pure function of stage number, generator version and relief. It draws its *beats* from 22 kinds, in alternating roles: tests (horde, rush, stampede, siege, phalanx), decisions (charge, toll, gates, guard, guarded, greedy, detour, divided, duel, crossing) and changes of pace (walls, bridge, slalom, zipper, mice, coins, recovery). The road is empty for a moment before each big pack. The last gate before the Brute is small, so he meets the army that was earned. Each beat then rolls positions, formation, gate types and values. The same stage always gives the same layout, so a retry is the same problem.
 
 **Fairness.** Before a stage is offered, geometry is checked (rows cover the road, the widest squad fits past every obstacle, obstacles are apart, all numbers valid), then an imperfect reference player with *expected* upgrades and a rifle plays it. An ordinary stage must fall to good play in two of three tries and to average play in one of two; an elite to good play twice in a row. A stage that fails is rebuilt and eased step by step, at most five times, then a much easier fallback is used. The process always ends. The accepted relief is sent to the client so both build the same stage.
 
@@ -96,7 +102,6 @@ Two players share the lobby and fight separately; purchases, weapons and upgrade
 
 Ideas only. None is to be started without the owner's decision.
 
-- **V1.0 Environment Variety**: more battlefields.
 - **V2.0 Soldier Variety**: more soldier types.
 - **V2.5 Enemy Variety**: beyond Grunt, Runner and Heavy.
-- Others: roguelite upgrades during a stage, co-op, special abilities.
+- Power cards during a stage were offered and rejected by the owner. Others: co-op, special abilities.
