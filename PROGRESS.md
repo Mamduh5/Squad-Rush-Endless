@@ -2,7 +2,7 @@
 
 ## Status
 
-**V0.2, "The Roblox Experience Update", is a release candidate, saved but not published.** The experience is **private** and still runs V0.1 (place version 25). V0.2 is place version 40; the owner publishes it.
+**V0.2, "The Roblox Experience Update", is published for private testing.** The owner published it on 2026-12-29 as place version 41, from the saved release candidate (version 40). Roblox's record shows the experience as **private**.
 
 - The owner played V0.1 on a physical phone on 2026-12-29: technically accepted, but it felt like a browser game inside Roblox. V0.2 answers that. **V0.2 has not run on a physical phone.**
 - Place `112856657506415`, universe `10796733910`. Restoring: `AGENTS.md`, "Recovery".
@@ -11,7 +11,7 @@
 
 1. Tag `v0.1`: accepted prototype; models in `models/v0.1-assets.rbxm`
 2. `2d7ee04` combat rules, `50eefa1` saves, gems, receipts, ranking, `e8fc18b` models, lobby, shops, interface
-3. Release candidate V0.2 (place version 40); models in `models/v0.2-models.rbxm`
+3. Release candidate V0.2 (place version 40, published as 41); models in `models/v0.2-models.rbxm`
 
 ## Verified in V0.2 (all in Studio)
 
@@ -62,4 +62,4 @@ Simulated careers on earned coins up to stage 40 (bots, not people):
 
 ## Next
 
-Owner: publish privately, play on a phone with a second person, check that V0.1 progress is still there, and decide on gem products and prices.
+Owner: play the published build on a phone, ideally with a second person, check that V0.1 progress is still there, and decide on gem products and prices.
