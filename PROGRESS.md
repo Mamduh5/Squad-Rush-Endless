@@ -11,7 +11,7 @@ Release candidate for private testing. The full loop works: prepare, play, win o
 
 1. `a234563` core combat, generator, progression, interface (place version 9)
 2. `aec5304` bigger crowds, elites, portrait layout, save fix
-3. Release candidate: closer fights, clearer gates, defeat freeze fixed, unit pools built ahead (see the latest commit)
+3. Release candidate: closer fights, clearer gates, defeat freeze fixed, unit pools built ahead (`e56b83e`, place version 24)
 
 ## Verified (final rules unless noted)
 
@@ -51,4 +51,4 @@ Release candidate for private testing. The full loop works: prepare, play, win o
 
 ## Next
 
-Owner: play it, ideally once on a phone, and decide whether it is fun. Then publish privately and confirm that progress survives leaving and rejoining.
+Owner: publish from Studio (File > Publish to Roblox; the experience is private), play it, ideally once on a phone, and decide whether it is fun. Confirm that progress survives leaving and rejoining.
