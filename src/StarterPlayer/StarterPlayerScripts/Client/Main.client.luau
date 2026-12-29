@@ -408,7 +408,12 @@ Menus.on = {
 		Audio.mute(muted)
 		Menus.muted(muted)
 	end,
-	opened = function() Audio.play("click") end,
+	-- Roblox's player list lies above the game's own interface and would cover the close button.
+	opened = function()
+		Audio.play("click")
+		playerList(false)
+	end,
+	closed = function() playerList(mode == "lobby") end,
 }
 Hud.on = {
 	next = begin,
@@ -651,7 +656,7 @@ local function fit()
 	local v = camera.ViewportSize
 	-- Upright phones get a narrower layout, so everything on it is larger.
 	local upright = tall()
-	scale.Scale = if upright then math.clamp(math.min(v.X / 540, v.Y / 860), 0.45, 1.7) else math.clamp(math.min(v.X / 860, v.Y / 490), 0.45, 1.25)
+	scale.Scale = if upright then math.clamp(math.min(v.X / 540, v.Y / 860), 0.45, 1.7) else math.clamp(math.min(v.X / 1000, v.Y / 490), 0.45, 1.25)
 	CAMERA = if upright then V(0, 20.5, 19) else V(0, 17.5, 17.5)
 	Hud.fit(upright)
 	Menus.fit(upright)

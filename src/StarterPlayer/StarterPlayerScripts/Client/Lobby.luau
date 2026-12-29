@@ -26,7 +26,7 @@ local active = false
 local standing: string? = nil
 
 local function tag(player: Player, view: any)
-	local g = Ui.make("BillboardGui", { Name = "Tag", Size = UDim2.fromScale(7.4, 2.3), StudsOffsetWorldSpace = Vector3.new(0, 2.6, 0), LightInfluence = 0, MaxDistance = 90, ResetOnSpawn = false }, me:WaitForChild("PlayerGui"))
+	local g = Ui.make("BillboardGui", { Name = "Tag", Size = UDim2.fromScale(6, 1.9), StudsOffsetWorldSpace = Vector3.new(0, 2.4, 0), LightInfluence = 0, MaxDistance = 90, ResetOnSpawn = false }, me:WaitForChild("PlayerGui"))
 	view.tag = g
 	view.name = Ui.text(g, player.DisplayName, 20, { Size = UDim2.fromScale(1, 0.48), TextScaled = true, TextColor3 = if player == me then Ui.GOLD else Ui.WHITE }, 2)
 	view.stage = Ui.text(g, "", 20, { Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromScale(1, 0.42), TextScaled = true, TextColor3 = Color3.fromRGB(140, 222, 255) }, 2)

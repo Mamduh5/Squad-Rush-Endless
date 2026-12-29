@@ -1,9 +1,9 @@
 -- Two real clients on one server. Start from Edit:
---   game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(2, "duo")
+--   game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(2, "duo")   -- "walk" stops after the lobby part
 -- One plays stage 1 well; the other stands still on a hard fixture stage and must lose.
 local Service = game:GetService("StudioTestService")
 local ok, args = pcall(function() return Service:GetTestArgs() end)
-if not ok or args ~= "duo" then return end
+if not ok or (args ~= "duo" and args ~= "walk") then return end
 local Players = game:GetService("Players")
 local link = Instance.new("RemoteEvent")
 link.Name, link.Parent = "QALink", game.ReplicatedStorage
@@ -36,17 +36,25 @@ task.spawn(function()
 	table.sort(list, function(a, b) return a.Name < b.Name end)
 	local a, b = list[1], list[2]
 	check("two players joined", a and b and ready[a] and ready[b])
-	task.wait(5)
+	-- Several Studio processes start slowly; wait until both clients draw at a normal pace.
+	local smooth = untilTrue(70, function()
+		local a0, b0 = look(a).frames or 0, look(b).frames or 0
+		task.wait(1)
+		return (look(a).frames or 0) - a0 > 15 and (look(b).frames or 0) - b0 > 15
+	end)
+	note("clients up to speed: " .. tostring(smooth))
 	-- 1. The shared lobby.
 	link:FireClient(a, "walk", "weapons")
 	link:FireClient(b, "walk", "upgrades")
-	task.wait(6)
+	task.wait(7)
+	note(`A {look(a).body} | B {look(b).body}`)
 	local seen, back = look(a), look(b)
 	check("A sees B's avatar and squad", (seen.soldiersByOther or 0) > 0 and seen.tags:find("+", 1, true), `{seen.tags} at {seen.otherAt}, {seen.soldiersByOther} soldiers`)
 	check("B sees A's avatar and squad", (back.soldiersByOther or 0) > 0 and back.tags:find("+", 1, true), `{back.tags} at {back.otherAt}, {back.soldiersByOther} soldiers`)
 	check("both walked to their pads", (seen.otherAt or ""):find("^[23]") and (back.otherAt or ""):find("^%-[23]"), `{back.otherAt} and {seen.otherAt}`)
+	if args == "walk" then return Service:EndTest(table.concat(lines, "\n")) end
 	workspace:SetAttribute("QADuoStep", "lobby")
-	task.wait(3)
+	task.wait(1)
 	-- 2. Independent stages. The fixture applies to the next request: B's own click.
 	require(script.Parent.Fixture)(12, "shotgun", b.UserId)
 	link:FireClient(b, "play", { press = { "Close", "Battle" }, pause = 0.6 })

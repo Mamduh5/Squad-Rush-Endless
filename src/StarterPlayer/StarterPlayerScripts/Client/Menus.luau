@@ -9,7 +9,7 @@ local Rules = require(Shared.Rules)
 local Ui = require(script.Parent.Ui)
 
 local Menus = {}
-Menus.on = {} :: { [string]: any } -- start, buy, boost, select, gems, mute, opened
+Menus.on = {} :: { [string]: any } -- start, buy, boost, select, gems, mute, opened, closed
 Menus.current = nil :: string?
 local make, F = Ui.make, Rules.format
 local LEFT, TOP = Enum.TextXAlignment.Left, Enum.TextYAlignment.Top
@@ -28,7 +28,7 @@ end
 
 ----------------------------------------------------------------------- panels
 local function panel(kind: string, title: string, color: Color3): Frame
-	local p = make("Frame", { Name = title, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 14), Size = UDim2.fromOffset(660, 408), Visible = false, ZIndex = 5 }, gui)
+	local p = make("Frame", { Name = title, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 22), Size = UDim2.fromOffset(660, 408), Visible = false, ZIndex = 5 }, gui)
 	Ui.round(p, 22)
 	Ui.border(p, 4)
 	local head = make("Frame", { Size = UDim2.new(1, 0, 0, 54), BackgroundColor3 = color }, p)
@@ -343,7 +343,10 @@ function Menus.close()
 	for _, p in ui.panels do
 		p.Visible = false
 	end
-	Menus.current = nil
+	if Menus.current then
+		Menus.current = nil
+		fire("closed")
+	end
 end
 
 function Menus.show(lobby: boolean, wallet: boolean)
