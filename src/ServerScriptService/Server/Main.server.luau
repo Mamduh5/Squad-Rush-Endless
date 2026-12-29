@@ -102,6 +102,7 @@ local function join(player: Player)
 		end)
 	end
 	sessions[player] = session
+	board.known[player.UserId] = player.DisplayName
 	publish(player)
 	if entry.savable then
 		board:submit(player.UserId, entry.profile.best) -- brings V0.1 players onto the board

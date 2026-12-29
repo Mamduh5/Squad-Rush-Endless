@@ -97,7 +97,9 @@ function Lobby.enter(from: CFrame?)
 		camera.CameraSubject = human
 	end
 	local at = from or Places.SPAWN
-	camera.CFrame = CFrame.lookAt((at * CFrame.new(0, 6, 15)).Position, at.Position + Vector3.new(0, 1.5, 0))
+	-- An upright screen is narrow, so stand further back.
+	local back = if camera.ViewportSize.Y > camera.ViewportSize.X then 24 else 15
+	camera.CFrame = CFrame.lookAt((at * CFrame.new(0, back * 0.4, back)).Position, at.Position + Vector3.new(0, 1.5, 0))
 end
 
 function Lobby.exit()

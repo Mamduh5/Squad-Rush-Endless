@@ -1,7 +1,10 @@
 --!strict
--- Roblox licensed library: effects by Pro Sound Effects, music by Kosinus.
+-- Roblox licensed library: effects by Pro Sound Effects, music by Kosinus and KPM (APM Music).
 return {
-	music = 1839465913, -- "Battle Action"
+	music = {
+		battle = 1839465913, -- "Battle Action"
+		lobby = 1842285773, -- "The Cactus Kid"
+	},
 	clips = {
 		rifle = { id = 9114727268, volume = 0.22, voices = 4, vary = 0.05, to = 0.6 },
 		machinegun = { id = 9114727096, volume = 0.15, voices = 6, speed = 1.2, vary = 0.07, to = 0.4 },

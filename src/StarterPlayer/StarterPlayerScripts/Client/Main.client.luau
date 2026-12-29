@@ -279,7 +279,7 @@ local function showLobby(first: boolean?)
 	Menus.show(true, true)
 	Menus.busy(false)
 	playerList(true)
-	Audio.music(true, 0.16)
+	Audio.music("lobby", 0.22)
 end
 
 local function toLobby()
@@ -307,7 +307,7 @@ local function toResult()
 	Hud.busy(false)
 	Menus.refresh(profile)
 	Menus.show(false, true)
-	Audio.music(true, 0.16)
+	Audio.music("battle", 0.16)
 end
 
 local function begin()
@@ -348,7 +348,7 @@ local function begin()
 		playerList(false)
 		Hud.showPlay(run, layout.elite, Rules.boost(profile.boosts, "coins"))
 		mode = "play"
-		Audio.music(true, 0.3)
+		Audio.music("battle", 0.3)
 	end)
 	busy = false
 end
@@ -651,7 +651,7 @@ local function fit()
 	local v = camera.ViewportSize
 	-- Upright phones get a narrower layout, so everything on it is larger.
 	local upright = tall()
-	scale.Scale = if upright then math.clamp(math.min(v.X / 540, v.Y / 860), 0.45, 1.7) else math.clamp(math.min(v.X / 860, v.Y / 520), 0.45, 1.25)
+	scale.Scale = if upright then math.clamp(math.min(v.X / 540, v.Y / 860), 0.45, 1.7) else math.clamp(math.min(v.X / 860, v.Y / 490), 0.45, 1.25)
 	CAMERA = if upright then V(0, 20.5, 19) else V(0, 17.5, 17.5)
 	Hud.fit(upright)
 	Menus.fit(upright)

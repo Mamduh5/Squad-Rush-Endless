@@ -253,7 +253,7 @@ end
 local function buildLobby()
 	local l = make("Frame", { Name = "Lobby", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false }, gui)
 	ui.lobby = l
-	local side = make("Frame", { Name = "Side", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, -26), Size = UDim2.fromOffset(156, 226), BackgroundTransparency = 1 }, l)
+	local side = make("Frame", { Name = "Side", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, -46), Size = UDim2.fromOffset(156, 226), BackgroundTransparency = 1 }, l)
 	ui.side = side
 	for i, spec in { { "weapons", "Weapons", "GunMachineGun", Ui.ORANGE }, { "upgrades", "Army", "Soldier", Ui.GREEN }, { "gems", "Gems", "Gem", Ui.PURPLE }, { "top", "Top 100", nil, Ui.BLUE } } do
 		local x, y = (i - 1) % 2, math.floor((i - 1) / 2)
@@ -275,11 +275,13 @@ local function buildLobby()
 		Ui.border(dot, 2.5, Ui.WHITE)
 		Ui.text(dot, "!", 19, { Size = UDim2.fromScale(1, 1), ZIndex = 5 })
 		ui["dot_" .. spec[1] :: string] = dot
+		ui.shortcuts = ui.shortcuts or {}
+		ui.shortcuts[i] = b
 	end
 
 	ui.battle, ui.battleFace = Ui.button(l, { Name = "Battle", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(280, 78) }, Ui.RED, function() fire("start") end)
 	ui.battleFace.TextSize = 30
-	ui.mute = make("TextButton", { Name = "Mute", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0, 14, 0.5, 98), Size = UDim2.fromOffset(154, 34), BackgroundTransparency = 0.25, BackgroundColor3 = Ui.INK, Text = "Sound on", TextSize = 17 }, l)
+	ui.mute = make("TextButton", { Name = "Mute", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0, 14, 0.5, 12), Size = UDim2.fromOffset(154, 32), BackgroundTransparency = 0.25, BackgroundColor3 = Ui.INK, Text = "Sound on", TextSize = 17 }, l)
 	Ui.round(ui.mute, 12)
 	ui.mute.Activated:Connect(function() fire("mute") end)
 	ui.goal = make("TextLabel", { Name = "Goal", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -104), Size = UDim2.fromOffset(470, 34), BackgroundTransparency = 0.2, BackgroundColor3 = Ui.INK, TextSize = 19, RichText = true }, l)
@@ -306,7 +308,17 @@ function Menus.fit(tall: boolean)
 		p.Size = UDim2.fromOffset(if tall then 512 else 660, 408)
 	end
 	ui.wallet.Position = UDim2.new(0.5, 0, 0, if tall then 58 else 10)
-	ui.goal.Size = UDim2.fromOffset(if tall then 420 else 470, 34)
+	ui.goal.Size = UDim2.fromOffset(if tall then 460 else 470, 34)
+	-- Upright: one row of shortcuts under the wallet, and the battle button clear of the
+	-- thumbstick and jump button.
+	for i, b in ui.shortcuts do
+		b.Position = if tall then UDim2.fromOffset((i - 1) * 84, 0) else UDim2.fromOffset((i - 1) % 2 * 80, math.floor((i - 1) / 2) * 84)
+	end
+	ui.side.AnchorPoint = if tall then Vector2.new(0.5, 0) else Vector2.new(0, 0.5)
+	ui.side.Position = if tall then UDim2.new(0.5, -88, 0, 116) else UDim2.new(0, 14, 0.5, -46)
+	ui.mute.Position = if tall then UDim2.new(0.5, -77, 0, 204) else UDim2.new(0, 14, 0.5, 12)
+	ui.battle.Position = UDim2.new(0.5, 0, 1, if tall then -184 else -16)
+	ui.goal.Position = UDim2.new(0.5, 0, 1, if tall then -272 else -104)
 end
 
 function Menus.open(kind: string)

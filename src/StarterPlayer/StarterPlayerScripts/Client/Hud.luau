@@ -209,7 +209,8 @@ function Hud.hint(text: string?)
 		Ui.pop(ui.hint)
 	end
 	ui.hint.Visible = text ~= nil
-	ui.hint.Position = UDim2.new(0.5, 0, 0, (if ui.boss.Visible then 122 else 70) + (if ui.tall then 48 else 0))
+	-- Never over the Brute: during its fight the hint sits below the squad.
+	ui.hint.Position = if ui.boss.Visible then UDim2.new(0.5, 0, 1, if ui.tall then -126 else -58) else UDim2.new(0.5, 0, 0, if ui.tall then 118 else 70)
 end
 
 -- One short shout in the middle of the screen.
@@ -266,7 +267,7 @@ function Hud.showResult(p: any, outcome: any)
 	ui.head.TextColor3 = if win then Ui.GOLD else Color3.fromRGB(255, 128, 120)
 	ui.record.Text = if win
 		then (if outcome.record then `<font color="#7CF08E">New best: stage {F(outcome.stage)}!</font>   ` else "") .. `{F(outcome.army)} soldiers made it`
-		else `You reached {math.floor(outcome.progress * 100)}% of stage {F(outcome.stage)}. ` .. (if p.damage < Rules.expectedDamageLevel(p.stage) then "More damage would help!" else "So close! Try another route.")
+		else `You reached {math.floor(outcome.progress * 100)}% of stage {F(outcome.stage)}. ` .. (if p.damage < Rules.expectedDamageLevel(p.stage) then "More damage would help!" elseif outcome.progress > 0.8 then "So close!" else "Try another route.")
 	local lines = {
 		{ outcome.loot, "Enemies" }, { outcome.bonus, "Brute bonus" },
 		{ outcome.coins - outcome.loot - outcome.bonus, "Coin Magnet" }, { outcome.gems, "Gems" },

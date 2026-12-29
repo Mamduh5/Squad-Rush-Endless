@@ -8,7 +8,8 @@ local CLIPS: { [string]: Clip } = {}
 Audio.CLIPS = CLIPS
 
 local voices: { [string]: { list: { AudioPlayer }, next: number, last: number } } = {}
-local music: AudioPlayer?
+local tracks: { [string]: AudioPlayer } = {}
+local level, silent = 0, false
 local master: AudioFader
 local musicFader: AudioFader
 
@@ -18,7 +19,7 @@ local function wire(from: Instance, to: Instance)
 	w.Parent = to
 end
 
-function Audio.init(clips: { [string]: Clip }, musicId: number?)
+function Audio.init(clips: { [string]: Clip }, music: { [string]: number })
 	local folder = Instance.new("Folder")
 	folder.Name = "GameAudio"
 	local output = Instance.new("AudioDeviceOutput")
@@ -44,17 +45,17 @@ function Audio.init(clips: { [string]: Clip }, musicId: number?)
 		end
 		voices[name] = set
 	end
-	if musicId then
-		musicFader = Instance.new("AudioFader")
-		musicFader.Volume = 0.3
-		musicFader.Parent = folder
-		wire(musicFader, output)
+	musicFader = Instance.new("AudioFader")
+	musicFader.Volume = 0
+	musicFader.Parent = folder
+	wire(musicFader, output)
+	for name, id in music do
 		local m = Instance.new("AudioPlayer")
-		m.Name = "Music"
-		m.Asset, m.Looping = "rbxassetid://" .. musicId, true
+		m.Name = "Music_" .. name
+		m.Asset, m.Looping = "rbxassetid://" .. id, true
 		m.Parent = folder
 		wire(m, musicFader)
-		music = m
+		tracks[name] = m
 	end
 	folder.Parent = SoundService
 end
@@ -78,22 +79,23 @@ function Audio.play(name: string, gap: number?, pitch: number?)
 	p:Play()
 end
 
-function Audio.music(playing: boolean, level: number?)
-	if music then
-		musicFader.Volume = level or 0.3
-		if playing and not music.IsPlaying then
-			music:Play()
-		elseif not playing then
-			music:Stop()
+-- One track at a time: "lobby" or "battle".
+function Audio.music(name: string, volume: number)
+	level = volume
+	musicFader.Volume = if silent then 0 else level
+	for key, track in tracks do
+		if key ~= name then
+			track:Stop()
+		elseif not track.IsPlaying then
+			track:Play()
 		end
 	end
 end
 
 function Audio.mute(muted: boolean)
+	silent = muted
 	master.Volume = if muted then 0 else 0.8
-	if musicFader then
-		musicFader.Volume = if muted then 0 else 0.3
-	end
+	musicFader.Volume = if muted then 0 else level
 end
 
 return Audio
