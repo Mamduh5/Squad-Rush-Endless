@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RESTORE = """local data = [[%s]]
-local HOME = { Assets = game.ReplicatedStorage, Lobby = workspace }
+local HOME = { Assets = game.ReplicatedStorage, Toy = game.ReplicatedStorage, Lobby = workspace }
 local raw = game:GetService("EncodingService"):Base64Decode(buffer.fromstring(data))
 local out = { "bytes " .. buffer.len(raw) }
 for _, item in game:GetService("SerializationService"):DeserializeInstancesAsync(raw) do

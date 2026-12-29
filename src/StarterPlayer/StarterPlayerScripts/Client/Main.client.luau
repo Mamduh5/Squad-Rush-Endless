@@ -13,6 +13,19 @@ local toys = ReplicatedStorage:WaitForChild("Toy")
 while #toys:GetChildren() < (toys:GetAttribute("Count") or 0) do
 	task.wait()
 end
+-- Fetch the toys early: first those on the lobby's buttons and the squad, then the rest, so
+-- none is missing in the first battle.
+task.spawn(function()
+	local first, rest = {}, {}
+	for _, toy in toys:GetChildren() do
+		local n = toy.Name
+		local soon = n == "Coin" or n == "Gem" or n == "GunMachineGun" or n:find("^Soldier[BL]") or n == "SoldierArmsRifle"
+		table.insert(if soon then first else rest, toy)
+	end
+	local provider = game:GetService("ContentProvider")
+	provider:PreloadAsync(first)
+	provider:PreloadAsync(rest)
+end)
 local Places = require(Shared:WaitForChild("Places"))
 local Rules = require(Shared:WaitForChild("Rules"))
 local Stage = require(Shared:WaitForChild("Stage"))

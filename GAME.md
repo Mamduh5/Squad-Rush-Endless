@@ -1,6 +1,6 @@
 # Squad Rush Endless: design
 
-A 3D auto-shooter for Roblox. Your avatar leads a squad down a road; everyone shoots by themselves and you only steer. Grow the squad through gates and crates, beat the Brute, spend the coins, go further. There is no last stage. The world, models, interface and code are original; only the genre idea (the army-growing shooter seen in mobile ads) is borrowed.
+A 3D auto-shooter for Roblox, played with a **toy army** on a bedroom floor. Your avatar leads a squad of plastic soldiers down a play-mat road; everyone shoots by themselves and you only steer. Grow the squad through gates and crates, beat the Brute, spend the coins, go further. There is no last stage. The world, models, interface and code are original; only the genre idea (the army-growing shooter seen in mobile ads) is borrowed.
 
 ## Loop
 
@@ -8,7 +8,7 @@ Play, earn coins, meet resistance, upgrade, become stronger, pass the stage that
 
 ## Lobby
 
-Players walk around as their own avatars, followed by as many soldiers as they own (up to nine are drawn), with their best stage over their heads. Five places, each opened by walking onto its pad or with a button: weapon shop, army camp (permanent upgrades), gem shop, Top 100 wall, battle gate. The gate shows who is fighting and where. A battlefield exists only on its own player's device, so nobody can see, enter or affect another player's fight.
+The Toy Army headquarters: a ring of oversized toys around the arrival point. Players walk around as their own avatars, followed by as many soldiers as they own (up to nine are drawn), with their best stage over their heads. Every place opens by walking onto its pad or with a button: armory (weapons), tank bay (opens the armory at the tank), army camp (permanent upgrades), gem shop, Top 100 board, battle fort. All five weapons and the tank stand there full size with a price tag that turns to "Owned", so goals are visible before they can be bought. A board beside the fort shows who is fighting and where. A battlefield exists only on its own player's device, so nobody can see, enter or affect another player's fight.
 
 ## Permanent and temporary
 
@@ -16,6 +16,7 @@ Players walk around as their own avatars, followed by as many soldiers as they o
 |---|---|
 | Coins, gems, highest stage | Soldiers from gates and crates |
 | Weapons owned, weapon equipped | +25% power from crates |
+| The support tank, once bought | Its place in the stage: it joins anew every time |
 | Starting squad, weapon damage | Casualties |
 | Gem boosts | Progress along the road |
 
@@ -23,12 +24,13 @@ Players walk around as their own avatars, followed by as many soldiers as they o
 
 - **Steering** is the only control in a stage: mouse, touch drag, A/D or arrows, gamepad stick.
 - **Army** is a number. At most 45 soldiers are drawn; the badge shows the true count.
-- **Gates** span the road, and the squad's centre decides which one counts. Each row resolves once. Division rounds down. A gate never leaves fewer than 1 soldier. The best number is not always the best route: packs wait behind some, barricades stand in front of others.
+- **Gates** span the road. The one your avatar runs through counts, at that moment; the road in front of it lights up. Each row resolves once. Division rounds down. A gate never leaves fewer than 1 soldier. The best number is not always the best route: packs wait behind some, barricades stand in front of others.
 - **Crates** show their reward and durability. Shoot one open for soldiers or +25% power. Walking into an unopened crate costs soldiers.
 - **Barricades** cannot be shot. Go around.
-- **Enemies** are one type. Each costs soldiers when it reaches the squad and drops coins when shot.
-- **The Brute** ends every stage. He stops at a distance, marks one or two of the road's lanes red, and slams them (warning 1.25 s, later at least 0.8 s). Being hit costs a large share of the squad. Dodging stuns him for 1.8 s, during which he takes double damage. After seven attacks every slam covers two lanes, so a fight always ends. Every fifth stage is an elite with a tougher Brute.
-- **Weapons**, bought once with coins: Rifle (free; longest range, accurate), Shotgun (300; short wide blasts that pierce and push back), Machine Gun (1,200; fast, medium range, +40% against crates and the Brute).
+- **Enemies** are wind-up toys. Each costs soldiers when it reaches the squad and drops coins when shot. **Grunt**: the ordinary robot. **Runner** (from stage 4): a mouse, twice as fast, falls easily. **Heavy** (from stage 7): a walking safe, slow, takes five times the fire, bites three times as hard, often stands guard.
+- **The Brute** ends every stage. He stops at a distance, marks part of the road red, and slams it (warning 1.25 s, later at least 0.8 s). His routine depends on the stage: one lane; two lanes (from 6); the squad's whole side (from 8); a double slam that follows the squad (from 11); all of them (from 16). Elites start mixing earlier. Being hit costs a large share of the squad. Dodging stuns him for 1.8 s, during which he takes double damage. After seven attacks every slam covers two lanes, so a fight always ends. Once he falls, nothing attacks any more. Every fifth stage is an elite with a tougher Brute.
+- **Weapons**, bought once with coins and kept: Rifle (free; accurate, good range), Shotgun (300; short wide blasts that pierce and push back), Machine Gun (1,000; never stops, +40% against crates, Heavies and the Brute), Sniper (2,200; longest range, each shot goes through five enemies in a row, slow), Rocket Launcher (3,600; hits everything around the impact, very slow, weak against one target).
+- **The support tank** (900 coins, kept) rolls in after 22% of every stage, marked on the progress bar, drives in the middle of the squad and shells the thickest pack every 1.8 s. Its strength follows the stage and the player's weapon damage, never the army, so gates cannot multiply it. There is only ever one.
 - Defeat never removes progress. Retreating or leaving mid-stage pays nothing.
 
 ## Formulas
@@ -44,8 +46,8 @@ All numbers are in `Rules.luau` and `Stage.luau`. `s` is the stage, `L` an upgra
 | Damage price | max(26, 88 x 1.18^(L - (s - 1))) x scale |
 | scale | (9 + s) / 10 |
 | Coins from enemies | 60 x scale x share of enemies destroyed; kept after a defeat |
-| Victory bonus | 50 x scale x (1.6 if elite) x (0.8 + 0.4 x surviving share of the expected army) |
-| Difficulty | (0.47 + 1 - 1 / (1 + (s - 1) / 11)) x {0.94, 1, 1.05, 1, 1.14} by position in each five stages |
+| Victory bonus | 75 x scale x (1.6 if elite) x (0.8 + 0.4 x surviving share of the expected army) |
+| Difficulty | (0.47 + 0.94 x (1 - 1 / (1 + (s - 1) / 11))) x {0.94, 1, 1.05, 1, 1.14} by position in each five stages |
 | Expected weapon | 1, rising to 1.35 between stages 4 and 18 |
 
 **How they relate.** The generator walks through a stage tracking an *expected army*: it starts at the army a player reaches by spending 35% of ordinary income on it, and moves with each gate, crate and fight. Enemy health is written in seconds of fire from that expected army, times difficulty. Gate and crate rewards are fractions of it. So numbers grow forever while the length and shape of a fight stay human.
@@ -70,9 +72,9 @@ One global ranking by highest completed stage. A score comes only from a saved p
 
 ## Endless generation
 
-`Stage.generate(stage, relief)` is a pure function of stage number, generator version and relief. It draws 7 to 13 *beats* from ten kinds (horde, gates, guarded gates, crate pair, bait, barricades, squeeze, toll, rush, recovery), with rules about order. Each beat then rolls positions, formation, gate types and values. The same stage always gives the same layout, so a retry is the same problem.
+`Stage.generate(stage, relief)` is a pure function of stage number, generator version and relief. It draws its *beats* from fifteen kinds, with rules about order: horde, gates, guarded gates, crates, bait, barricades, squeeze, toll, rush, recovery, stampede (Runners), phalanx (Heavies in front), vault (Heavies guarding a reward), slalom (barricades left and right), armory (soldiers or power). Each beat then rolls positions, formation, gate types and values. The same stage always gives the same layout, so a retry is the same problem.
 
-**Fairness.** Before a stage is offered, geometry is checked (rows cover the road, the widest squad fits past every obstacle, obstacles are apart, all numbers valid), then an imperfect reference player with *expected* upgrades and a rifle plays it. It must win three times before losing twice; an elite twice before losing three times. A stage that fails is regenerated 15% easier per attempt, at most five times, then a much easier fallback is used. The process always ends. The accepted relief is sent to the client so both build the same stage.
+**Fairness.** Before a stage is offered, geometry is checked (rows cover the road, the widest squad fits past every obstacle, obstacles are apart, all numbers valid), then an imperfect reference player with *expected* upgrades and a rifle plays it. An ordinary stage must fall to good play in two of three tries and to average play in one of two; an elite to good play twice in a row. A stage that fails is rebuilt and eased step by step, at most five times, then a much easier fallback is used. The process always ends. The accepted relief is sent to the client so both build the same stage.
 
 `Stage.VERSION` is stored with each profile. Changing the output for existing stages needs a new version.
 
@@ -84,7 +86,7 @@ Stages 1 to 1,000,000,000,000 are supported and that is the cap. The army is cap
 
 A stage is one deterministic simulation at 60 steps per second. The client runs it at once and sends only its steering, one byte per step. The server replays those bytes and decides the result, survivors, coins and gems; it refuses input that arrives faster than real time. Prices, ownership, boosts and rewards exist only on the server.
 
-A save is one small versioned record (schema 2; schema 1 is upgraded on load and keeps everything). A load that fails or cannot be understood is never written back, and a stale server cannot overwrite newer progress. A gem purchase is granted only from a Roblox receipt, stored with the receipt's id in the same save, and confirmed to Roblox only after that save.
+A save is one small versioned record (schema 3; older ones are upgraded on load and keep everything). A load that fails or cannot be understood is never written back, and a stale server cannot overwrite newer progress. A gem purchase is granted only from a Roblox receipt, stored with the receipt's id in the same save, and confirmed to Roblox only after that save.
 
 ## Acceptance
 
@@ -96,5 +98,5 @@ Ideas only. None is to be started without the owner's decision.
 
 - **V1.0 Environment Variety**: more battlefields.
 - **V2.0 Soldier Variety**: more soldier types.
-- **V2.5 Enemy Variety**: more enemy types.
+- **V2.5 Enemy Variety**: beyond Grunt, Runner and Heavy.
 - Others: roguelite upgrades during a stage, co-op, special abilities.

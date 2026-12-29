@@ -104,7 +104,7 @@ local function buildWeapons()
 	Ui.round(well, 12)
 	local big = {}
 	for _, name in SHELF do
-		big[name] = Ui.icon(well, picture(name), { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Visible = false }, 1)
+		big[name] = Ui.icon(well, picture(name), { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Visible = false }, if name == "tank" then 1 else 0.82)
 		make("UIAspectRatioConstraint", {}, big[name]) -- square, so a narrow frame never cuts the picture
 	end
 	local right = make("Frame", { BackgroundTransparency = 1 }, d)

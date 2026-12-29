@@ -2,70 +2,74 @@
 
 ## Status
 
-**V0.3, "Toy Army", is at its art checkpoint (branch `v0.3`): waiting for the owner's decision on the style.** A playable art sample exists: soldier, five weapons, support tank, Grunt, Brute with elite crown, bedroom battlefield, gates, crates, HUD, and one section of the headquarters (`Workspace.ToyHQ`, not connected to the working lobby).
-- Only for show so far: the tank (deals no damage; appears in a playtest only with `workspace:SetAttribute("ToyTank", true)`), Sniper and Rocket Launcher (models only), the prices and labels in the headquarters.
-- The 65 models are mesh assets in the owner's account, built by `tools/toy/` (`bake`, then `publish`) and listed in `tools/toy/assets.luau`. `tools/toy/restore.luau` rebuilds `ReplicatedStorage.Toy` from that list. The place itself has **not** been saved with this work; its newest saved version is still V0.2.
-- Seen in fixture playtests, one run each: stages 9 and 12 won, elite 10 (rifle) and elite 15 (machine gun) lost, no script errors, 41 to 52 fps.
+**V0.3, "Toy Army", is a release candidate, saved as place version 65 and not published.** Branch `v0.3`, tag `v0.3-rc`, models in `models/v0.3-models.rbxm`. The experience is still private and players still get V0.2 (place version 44). The owner approved the art style on 2026-12-29 and asked for the rest to be built without further art questions.
 
-**V0.2, "The Roblox Experience Update", is published for private testing.** The owner published it on 2026-12-29 as place version 41, and the same day version 44, which fixes the second Brute (below). Roblox's record shows the experience as **private**.
-
-- The owner played V0.1 on a physical phone on 2026-12-29: technically accepted, but it felt like a browser game inside Roblox. V0.2 answers that. **The owner then played the published V0.2 on a physical phone the same day and reports that it worked.** Phone model, frame rate and session length were not recorded.
 - Place `112856657506415`, universe `10796733910`. Restoring: `AGENTS.md`, "Recovery".
+- **V0.3 has not been played on a physical phone, nor by any person.** The owner played V0.1 and V0.2 on a phone on 2026-12-29; V0.2 worked but did not motivate them to continue. That is what V0.3 answers.
+
+## What V0.3 changed
+
+Everything visible is new: toy soldiers, five toy weapons, tank, wind-up enemies, Brute, bedroom battlefield, headquarters, interface. New in play: Sniper, Rocket Launcher, support tank, Runner, Heavy, Brute routines, five new encounter kinds, armory with comparable stats, next unlock always in view.
 
 ## Checkpoints
 
-1. Tag `v0.1`: accepted prototype; models in `models/v0.1-assets.rbxm`
-2. `2d7ee04` combat rules, `50eefa1` saves, gems, receipts, ranking, `e8fc18b` models, lobby, shops, interface
-3. Release candidate V0.2 (place version 40, published as 41); models in `models/v0.2-models.rbxm`
+1. Tag `v0.1`: accepted prototype; `models/v0.1-assets.rbxm`
+2. Tag `v0.2`: published as place version 44; `models/v0.2-models.rbxm`
+3. `35165b8` art sample, `eeadb80` rules, `90830ba` headquarters and all visuals, `e7f9f29` gate and tank fixes
+4. Tag `v0.3-rc`
 
-## Verified in V0.2 (all in Studio)
+## Verified in V0.3 (all in Studio)
 
 | Area | Result |
 |---|---|
-| Two real clients on one server | 16 of 16: see each other's avatar and squad, walk to the shops, fight different stages at once, one wins while the other loses, own rewards and records, both back in the lobby, ranked on the wall |
-| Server checks | 54 of 54: purchases, equipping, boosts, steering, sped-up client, rewards paid once, V0.1 saves upgraded, failed or corrupt loads, stale server, receipts (repeated, unknown, failed save), ranking |
-| Layouts | Stages 1 to 1,200 and 8 stages up to 10^12: 0 problems |
-| Played with real input, earned coins | Stages 1 to 4 won (3 at the third try), elite 5 lost twice |
-| Played with real input, **fixture** start at stage 5 | Buying and equipping the Shotgun, upgrades, two boosts, stages 5 to 10: 6 wins, 6 defeats, five of them at elite 10. Mouse, touch, keyboard |
-| Playing badly | No steering skill, no upgrades: loses stage 1 to the Brute three times out of three. Standing still at stage 6: loses |
-| Repeats | 11 stages and retries with trips to the lobby: object count and script memory did not grow |
-| Frame rate | Intel UHD 620, Studio: 40 to 57 fps (V0.1: 33 to 45), 57 to 60 in a phone-sized view. Game scripts take under 1 ms of a frame of about 20 ms |
+| Server checks | 71 of 71: V0.2 saves keep everything, tank bought once and saved, arrives at its place and resets, new weapons, client and server agree, Brute ends cleanly, plus all V0.2 checks (receipts, failed loads, ranking, sped-up client) |
+| Two real clients on one server | 17 of 17: see each other, different stages at once, own results and records, ranked on the wall |
+| Layouts | Stages 1 to 1,200 and 5 up to 10^12: 0 problems. Every Brute routine punishes standing still and can be dodged |
+| New player, real touch input, earned coins | Stages 1 to 8 won in a row |
+| Same, never steering well, never upgrading | Wins stage 1, stuck at stage 2 |
+| **Fixture** stages with real input | 9 Shotgun + tank, 16 Rocket Launcher, 18 Machine Gun + tank won; 13 Sniper + tank lost |
+| Frame rate | Intel UHD 620, Studio: 40 to 46 fps in a full window, 58 to 60 in a phone-sized view. Worst single frame 102 ms |
+| Snapshot | Restored over the place: identical |
 
-Simulated careers on earned coins up to stage 40 (bots, not people):
+Simulated careers on earned coins to stage 45 (bots, not people; one run each):
 
 | Player | Defeats | Time |
 |---|---|---|
 | Never upgrades | stuck at stage 5 | |
-| Upgrades only the squad | stuck at stage 7 | |
-| Weak, normal upgrades | 29 | 55 min |
-| Average | 16, the first at stage 7, at most 5 tries on one stage | 43 min |
-| Good | 7 | 37 min |
-| Excellent | 3 | 35 min |
-| Good with every boost at level 1 / 3 | 3 / 2 | |
+| Weak | 21 | 60 min |
+| Average | 14 | 52 min |
+| Good / excellent | 8 / 9 | 48 min |
+
+These four were run before the tank's final numbers. With them, over 8 runs each, an average player has about 6 defeats when buying the tank second and about 8 without it. Typical unlocks: Shotgun at stage 6, tank 13, Machine Gun 15 to 21, Sniper about 30, Rocket Launcher about 41.
+
+Stage wins with everything at the expected level (stages 1 to 43, good and average bots): Sniper and Rocket Launcher 93%, Shotgun 84%, Machine Gun 71%, Rifle with tank 71%, Rifle 25%.
 
 ## Known limitations
 
-- Confirmed by the owner in the published game (2026-12-29): progress survives leaving and rejoining, and the Top 100 shows the right name, picture and best stage (with the owner's own entry; a long list has not been seen live). Not confirmed yet: two real players in the published game, and real purchase receipts, which ran only against in-memory stores.
-- Gem packs are not on sale; the products do not exist yet (`AGENTS.md`, "Monetization"). No real purchase has been made.
-- The lobby music was chosen by its description and has not been heard by anyone here.
-- All balance numbers come from bots. Elite 10 is a steep wall for a rifle without extra upgrades.
-- Single slow frames of 0.1 to 0.4 s still occur now and then. The worst coincided with Studio's memory being swapped out on this 16 GB laptop, and scripts were not the cost, so memory pressure is the likely cause, not proven.
-- One battlefield look for every stage. With one player the lobby is quiet: nothing to do there except shop and compare.
+- Nobody has listened to the new sounds in play; they were chosen by description and length from Roblox's licensed library.
+- From about stage 13 the Rifle alone falls behind. That is meant as the push towards the armory, but it may feel hard to someone who saves for something expensive.
+- After stage 41 every weapon is owned; what remains is damage, army, gems and rank.
+- One battlefield look with changing colours. The lobby is quiet with one player.
+- When a player's device draws only a few frames a second, others may see that avatar some studs short of where it stopped, until it moves again. The server has the right place. Our code does not move other avatars; probably Roblox's replication.
+- Frame rate in a full window is about the same as V0.2, not better.
+- **Going back to V0.2 after publishing V0.3:** saves written by V0.3 (schema 3) are not understood by V0.2. It leaves them untouched, but those players could not save until V0.3 returns.
+- Gem packs are not on sale; the products do not exist (`AGENTS.md`, "Monetization"). No real purchase was ever made. Two real players in the published game are not confirmed yet.
+- Four or five superseded "Toy ..." meshes remain unused in the owner's account.
 
-## Defects found and fixed in V0.2
+## Defects found and fixed in V0.3
 
-- Roblox's player list lay over the shop's close button, so a shop opened from its pad could not be closed on narrower windows. The list now hides while a shop is open.
-- The V0.1 Brute almost never hit anyone (2 of 51 fights) and was only a health bar. Rebuilt around dodging.
-- Found by the owner in the published V0.2, present since V0.1: after the Brute died, a second one rose from the ground. The simulation stops in the step that kills him, so he stayed on the list of living enemies and was drawn afresh. Dead enemies are no longer drawn, and the QA player now reports more than one Brute.
-- Phone layouts: buttons overlapped the thumbstick and jump button.
+- Since V0.1: a gate counted when the squad's centre reached it, while the avatar runs up to 7 studs ahead. Running through +6 and then steering away could give the other gate. A new player lost stage 1 six times this way in a test. Gates now count for the avatar.
+- The tank at its first price and strength made careers slightly worse. It is now cheaper (900), fires faster and hits wider.
+- Pictures and models appeared late after joining; the toys are now fetched first.
 
 ## Decisions
 
 - The server replays steering instead of trusting results. It costs a little server time and removes most cheating.
 - Difficulty never reacts to what the player owns.
 - The avatar leads the squad in battle as a local copy while the real one waits out of sight, so nothing of a fight is shared.
-- Bodies and weapons are built from parts in `tools/models.luau`; crates, barricades and scenery were generated for this project with Roblox's mesh generator. Sounds are from Roblox's licensed library. No third-party models or scripts.
+- Models are written as code and stored as our own meshes. No third-party models or scripts; sounds are from Roblox's licensed library.
+- The tank's strength follows the stage, never the army.
 
 ## Next
 
-Owner: play the published build with a second person, say whether elite 10 motivates or frustrates, and decide on gem products and prices.
+Owner: publish the release candidate privately and play it on the phone. Later: gem products and prices, a session with a second person.

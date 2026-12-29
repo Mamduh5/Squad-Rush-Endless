@@ -14,7 +14,7 @@ Read `GAME.md` for the design and `PROGRESS.md` for the current state. Those thr
 
 ## Source of truth
 
-`src/` holds every script and mirrors the Roblox tree. Edit files, then sync; never edit scripts in Studio. Models live in the place: `ReplicatedStorage.Assets` (soldiers, enemies and weapons baked by `tools/models.luau`; scenery generated once) and `Workspace.Lobby` (rebuilt by running `tools/lobby.luau`). After changing them, save the place and make a new snapshot (see Recovery).
+`src/` holds every script and mirrors the Roblox tree. Edit files, then sync; never edit scripts in Studio. Models live in the place: `ReplicatedStorage.Toy` (every soldier, enemy, weapon and toy; see Toys) and `Workspace.Lobby` (the headquarters, rebuilt by running `tools/lobby.luau`). After changing them, save the place and make a new snapshot (see Recovery).
 
 | Path | Role |
 |---|---|
@@ -22,7 +22,7 @@ Read `GAME.md` for the design and `PROGRESS.md` for the current state. Those thr
 | `src/ServerScriptService/Server` | Profiles, Session, Purchases, Board (Top 100), remotes |
 | `src/StarterPlayer/StarterPlayerScripts/Client` | Loop, Lobby, Menus (lobby and shops), Hud (battle and result), Leader (avatar in battle), units, effects, props, world, audio, Ui toolkit |
 | `src/place.json` | Place settings applied by the sync |
-| `tools/` | Sync server and script, local build, model baking, lobby, model snapshots |
+| `tools/` | Sync server and script, local build, lobby, model snapshots; `tools/toy/` makes the toys |
 | `models/` | Recovery snapshots of the models |
 | `qa/` | Development-only checks; see `qa/README.md` |
 
@@ -44,6 +44,16 @@ return loadstring(game:GetService("HttpService"):GetAsync("http://localhost/file
 
 Pass `true` to add the QA helpers for a playtest. **Always sync with `false` before saving or publishing**; that removes them. The published game never refers to this server and `HttpEnabled` stays false.
 
+## Toys
+
+All models are our own, written as code and stored as mesh assets in the owner's account. Run the files of `tools/toy/` in Edit the way the sync script is run:
+
+1. `kit` is the builder; `guns`, `units` and `things` hold the models. After an edit run `bake` with a list of names (`({"GunRifle"})`), then `show`, and look at `Workspace.ToyShow` near z = -600.
+2. `publish` uploads what was baked. Every upload is a new permanent asset, so publish only finished models. Put the new ids into `assets.luau`, set the folder's `Count` attribute to the number of toys (the client waits for that many), delete `Workspace.ToyShow`.
+3. `restore` rebuilds the whole folder from `assets.luau`.
+
+A baked model that was not published looks right in Edit but is missing in a playtest and broken after reopening. If Studio's 3D view turns white after much baking, close Studio completely and open the place again; reopening the place alone does not help.
+
 ## Verifying
 
 1. After generator or balance changes run `qa/layouts.luau` and `qa/stages.luau` in Edit.
@@ -58,11 +68,11 @@ Studio sessions use an in-memory profile store, so tests can never touch live da
 
 A playable game is the scripts of a commit plus a model snapshot of the same version.
 
-1. `git checkout <commit or tag>` (`v0.1` is the accepted prototype), then sync with `false`.
-2. `python tools/snapshot.py restore v0.2-models` (or `v0.1-assets`), then in Edit run `tools/restore.luau` the way the sync script is run, with `true` to replace or `false` to only compare. Delete `tools/restore.luau` afterwards. Without the server: in Studio, insert the `.rbxm` from a file, then move `Assets` to ReplicatedStorage and `Lobby` to Workspace.
-3. Save. Roblox also keeps the place's own version history; version 44 is the published V0.2, 25 is the V0.1 the owner tested on a phone.
+1. `git checkout <commit or tag>` (`v0.1` prototype, `v0.2` the published one, `v0.3-rc` Toy Army), then sync with `false`.
+2. `python tools/snapshot.py restore v0.3-models` (`v0.2-models`, `v0.1-assets`), then in Edit run `tools/restore.luau` the way the sync script is run, with `true` to replace or `false` to only compare. Delete `tools/restore.luau` afterwards. Without the server: in Studio, insert the `.rbxm` from a file, then move `Toy` (before V0.3: `Assets`) to ReplicatedStorage and `Lobby` to Workspace. Going back to V0.2, also delete `ReplicatedStorage.Toy`.
+3. Save. Roblox also keeps the place's own version history; version 65 is the V0.3 release candidate, 44 the published V0.2, 25 the V0.1 the owner tested on a phone.
 
-New snapshot, in Edit: `SerializationService:SerializeInstancesAsync({ReplicatedStorage.Assets, workspace.Lobby})`, `EncodingService:CompressBuffer(…, Zstd, 19)`, `Base64Encode`, keep the text in `_G.snap`, return it in pieces of 95,000 characters as `S<n>|…|E`, then run `python tools/snapshot.py <name> <folder with the saved pieces> <pieces>`.
+New snapshot, in Edit: `SerializationService:SerializeInstancesAsync({ReplicatedStorage.Toy, workspace.Lobby})`, `EncodingService:CompressBuffer(…, Zstd, 19)`, `Base64Encode`, keep the text in `_G.snap`, return it in pieces of 95,000 characters as `S<n>|…|E`, then run `python tools/snapshot.py <name> <folder with the saved pieces> <pieces>`.
 
 ## Monetization
 
