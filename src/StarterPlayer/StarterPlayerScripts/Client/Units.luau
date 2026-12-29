@@ -322,6 +322,11 @@ Units.enemies = enemies
 
 function Units.drawEnemies(list: { any }, alpha: number, dt: number, clock: number, squadZ: number)
 	for _, e in list do
+		-- The simulation stops in the step that kills the Brute, so the dead stay on its list.
+		-- Drawing them again would raise a second Brute beside the falling one.
+		if e.hp <= 1e-9 then
+			continue
+		end
 		local view = enemies[e.id]
 		if not view then
 			local kind = if e.boss then "boss" else "enemy"

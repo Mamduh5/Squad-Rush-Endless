@@ -25,6 +25,17 @@ game:GetService("LogService").MessageOut:Connect(function(text, kind)
 		if problems <= 5 then note("PROBLEM " .. text) end
 	end
 end)
+-- Only one Brute may ever be on the road, the falling one included.
+task.spawn(function()
+	while workspace:GetAttribute("QAToken") == token do
+		local brutes = 0
+		for _, p in workspace.Units:GetChildren() do
+			if p.Name == "BossBody" and p.Position.Y > -60 then brutes += 1 end
+		end
+		if brutes > 1 then problems += 1 note(`PROBLEM {brutes} Brutes on the road`) break end
+		task.wait(0.2)
+	end
+end)
 local function visible(o)
 	while o and o:IsA("GuiObject") do
 		if not o.Visible then return false end

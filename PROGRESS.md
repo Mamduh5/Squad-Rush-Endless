@@ -2,7 +2,7 @@
 
 ## Status
 
-**V0.2, "The Roblox Experience Update", is published for private testing.** The owner published it on 2026-12-29 as place version 41, from the saved release candidate (version 40). Roblox's record shows the experience as **private**.
+**V0.2, "The Roblox Experience Update", is published for private testing.** The owner published it on 2026-12-29 as place version 41, from the saved release candidate (version 40). Roblox's record shows the experience as **private**. Version 44 is saved but not published: it fixes the second Brute (below).
 
 - The owner played V0.1 on a physical phone on 2026-12-29: technically accepted, but it felt like a browser game inside Roblox. V0.2 answers that. **V0.2 has not run on a physical phone.**
 - Place `112856657506415`, universe `10796733910`. Restoring: `AGENTS.md`, "Recovery".
@@ -51,6 +51,7 @@ Simulated careers on earned coins up to stage 40 (bots, not people):
 
 - Roblox's player list lay over the shop's close button, so a shop opened from its pad could not be closed on narrower windows. The list now hides while a shop is open.
 - The V0.1 Brute almost never hit anyone (2 of 51 fights) and was only a health bar. Rebuilt around dodging.
+- Found by the owner in the published V0.2, present since V0.1: after the Brute died, a second one rose from the ground. The simulation stops in the step that kills him, so he stayed on the list of living enemies and was drawn afresh. Dead enemies are no longer drawn, and the QA player now reports more than one Brute.
 - Phone layouts: buttons overlapped the thumbstick and jump button.
 
 ## Decisions
