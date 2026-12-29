@@ -40,7 +40,7 @@ Simulated careers on earned coins up to stage 40 (bots, not people):
 
 ## Known limitations
 
-- Live saving works: the owner's progress survived leaving and rejoining the published game (2026-12-29). Not confirmed yet: V0.2 on a phone, the live Top 100, and real purchase receipts, which ran only against in-memory stores.
+- Confirmed by the owner in the published game (2026-12-29): progress survives leaving and rejoining, and the Top 100 shows the right name, picture and best stage (with the owner's own entry; a long list has not been seen live). Not confirmed yet: V0.2 on a phone, two real players in the published game, and real purchase receipts, which ran only against in-memory stores.
 - Gem packs are not on sale; the products do not exist yet (`AGENTS.md`, "Monetization"). No real purchase has been made.
 - The lobby music was chosen by its description and has not been heard by anyone here.
 - All balance numbers come from bots. Elite 10 is a steep wall for a rifle without extra upgrades.
@@ -63,4 +63,4 @@ Simulated careers on earned coins up to stage 40 (bots, not people):
 
 ## Next
 
-Owner: play the published build on a phone, ideally with a second person, check the Top 100 wall, and decide on gem products and prices.
+Owner: play the published build on a phone, ideally with a second person, and decide on gem products and prices.
