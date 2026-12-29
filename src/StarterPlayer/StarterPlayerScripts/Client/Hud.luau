@@ -67,7 +67,7 @@ local function buildPlay()
 	make("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }, ui.hint)
 	Ui.round(ui.hint, 10)
 	Ui.border(ui.hint, 3)
-	ui.alarm = Ui.text(play, "", 46, { Name = "Alarm", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.44), Size = UDim2.fromOffset(700, 74), RichText = true, Visible = false }, 4)
+	ui.alarm = Ui.text(play, "", 36, { Name = "Alarm", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 88), Size = UDim2.fromOffset(500, 60), RichText = true, Visible = false }, 3.5)
 end
 
 local function goalCard(parent: Instance, index: number, title: string, icon: string): any
@@ -153,6 +153,7 @@ function Hud.fit(tall: boolean)
 	ui.boss.Position = UDim2.new(0.5, 0, 0, if tall then 96 else 40)
 	ui.retreat.Position = if tall then UDim2.new(1, -120, 1, -66) else UDim2.fromOffset(16, 62)
 	ui.hint.Size = UDim2.fromOffset(if tall then 500 else 600, 40)
+	ui.alarm.Position = UDim2.new(0.5, 0, 0, if tall then 160 else 88)
 	ui.sheet.Size = UDim2.fromOffset(if tall then 516 else 660, 256)
 	ui.head.Position = UDim2.new(0.5, 0, 0, if tall then 130 else 58)
 	ui.record.Position = UDim2.new(0.5, 0, 0, if tall then 190 else 108)
@@ -255,12 +256,11 @@ function Hud.hint(text: string?)
 		Ui.pop(ui.hint)
 	end
 	ui.hint.Visible = text ~= nil
-	-- Never over the Brute: during its fight the hint sits below the squad.
-	ui.hint.Size = UDim2.fromOffset(if ui.tall then 500 elseif ui.boss.Visible then 410 else 600, 40) -- clear of the weapon and tank
-	ui.hint.Position = if ui.boss.Visible then UDim2.new(0.5, 0, 1, if ui.tall then -126 else -58) else UDim2.new(0.5, 0, 0, if ui.tall then 118 else 70)
+	ui.hint.Size = UDim2.fromOffset(if ui.tall then 500 elseif ui.boss.Visible then 440 else 600, if ui.boss.Visible then 32 else 40)
+	ui.hint.Position = UDim2.new(0.5, 0, 0, if ui.tall then (if ui.boss.Visible then 146 else 118) else (if ui.boss.Visible then 88 else 70))
 end
 
--- One short shout in the middle of the screen.
+-- One short shout below the bar at the top: the road and its gates stay in sight.
 local alarm = 0
 function Hud.shout(text: string, color: Color3, seconds: number)
 	alarm += 1

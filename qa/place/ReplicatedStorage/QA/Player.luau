@@ -124,7 +124,7 @@ local function steerTo(x)
 		return
 	end
 	local eye = camera.CFrame.Position.X
-	local follow = 0.42
+	local follow = 0.5
 	if device == "mouse" then
 		local p = camera:WorldToViewportPoint(Vector3.new(x + (eye - follow * x), 1, squad.Z))
 		virtual:SendMousePosition(Vector2.new(p.X, size.Y * 0.6))
@@ -153,8 +153,8 @@ local function letGo()
 end
 
 local function decide(state)
-	local squad = countGui.Adornee.Position
-	local z, x = squad.Z, squad.X
+	local squad = countGui.Adornee.Position -- the number trails the squad
+	local z, x = squad.Z - 6, squad.X
 	local goal, near = x, 80
 	-- A painted danger zone comes before everything else.
 	local zones = {}
@@ -184,6 +184,32 @@ local function decide(state)
 		end
 	end
 	local solid = {}
+	-- A divider ahead: compare what stands on both sides, then stay with the choice.
+	for _, m in props:GetChildren() do
+		local fork = m.Name:find("^Divider") and m:FindFirstChild("Fork")
+		if fork and z - fork.Position.Z < 40 and z - fork.Position.Z > -62 then
+			if state.fork ~= m and z - fork.Position.Z < 34 then
+				state.fork = m
+				local army = number(countText.Text) or 1
+				local score = { [-1] = 0, [1] = 0 }
+				for _, u in units:GetChildren() do
+					if u.Name:find("Body$") and u.Name ~= "SoldierBody" and u.Position.Y > 0.5 and z - u.Position.Z > 20 and z - u.Position.Z < 125 then
+						score[u.Position.X < 0 and -1 or 1] -= army * (if u.Name == "HeavyBody" then 0.12 else 0.035)
+					end
+				end
+				for _, c in props:GetChildren() do
+					local d = z - c:GetPivot().Position.Z
+					if c.Name:find("^Crate") and d > 0 and d < 110 then
+						local t = c:FindFirstChildWhichIsA("TextLabel", true).Text
+						score[c.PrimaryPart.Position.X < 0 and -1 or 1] += if t:find("POWER") then army * 0.25 elseif t:find("COIN") then army * 0.2 else number(t)
+					end
+				end
+				state.side = if math.random() > (args.skill or 0.9) then (if math.random() < 0.5 then -1 else 1) elseif score[-1] > score[1] then -1 else 1
+			end
+			state.lane = state.fork == m and state.side or nil
+		end
+		if m == state.fork and fork and z - fork.Position.Z <= -62 then state.lane = nil end
+	end
 	for _, m in props:GetChildren() do
 		local box, size = m:GetBoundingBox()
 		if m.Name:find("^Row") then
@@ -207,6 +233,13 @@ local function decide(state)
 				local half = state.pane.Size.X / 2 - 1.2
 				goal = math.clamp(goal, state.pane.Position.X - half, state.pane.Position.X + half)
 			end
+		elseif m.Name:find("^Wall") then
+			local d = z - box.Position.Z
+			local bar = m:FindFirstChildWhichIsA("BillboardGui", true).Size.X.Scale
+			if d > 4 and d < 60 and near > 30 and (not state.bar or bar < state.bar or state.wall == m) then goal, state.bar, state.wall = m:GetPivot().Position.X, bar, m end
+			if d < 4 then state.bar = nil end
+		elseif m.Name:find("^Train") then
+			table.insert(solid, { m.Rail.Position.X, 3.4 })
 		elseif m.Name:find("^Crate") then
 			local d = z - box.Position.Z
 			if d > 10 and d < 72 and near > 34 and not state.rowClose then goal = box.Position.X near = 34 end
@@ -216,7 +249,9 @@ local function decide(state)
 			if d > -2 and d < 24 then table.insert(solid, { box.Position.X, size.X / 2 }) end
 		end
 	end
-	local width = 0.55 + 0.6 * math.sqrt(math.min(45, number(countText.Text) or 1))
+	local n = number(countText.Text) or 1
+	local width = ((if n <= 2 then n elseif n <= 6 then 3 elseif n <= 12 then 4 elseif n <= 20 then 5 else 6) - 1) / 2 * 1.75 + 0.6
+	if state.lane then goal = state.lane * math.clamp(goal * state.lane, 4.4, 8) end
 	for _, s in solid do
 		local clear = s[2] + width * 0.8 + 0.8
 		if math.abs(goal - s[1]) < clear then
@@ -224,7 +259,7 @@ local function decide(state)
 			goal = if l >= -9 and (r > 9 or math.abs(x - l) < math.abs(x - r)) then l else r
 		end
 	end
-	return goal
+	return if state.lane then state.lane * math.clamp(goal * state.lane, 4.3, 8.4) else goal
 end
 
 local function stageOf(name)

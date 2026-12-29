@@ -9,16 +9,26 @@ local Sim = require(script.Parent.Sim)
 local Bot = require(script.Parent.Bot)
 
 local Stage = {}
-Stage.VERSION = 3
+Stage.VERSION = 4
 Stage.MAX_RELIEF = 5 -- bounded repair attempts; relief 6 is the fallback layout
 Stage.FALLBACK = 6
 Stage.POLITE = true -- spread validation over many frames; headless checks turn this off
 
--- An enemy placed here is reached when the squad's centre arrives at z: it runs for
--- AGGRO / (ADVANCE + its speed) seconds before contact.
+-- An enemy placed here is reached when the squad's centre arrives at z: it marches from
+-- AGGRO to CHARGE and runs the rest.
 local LEAD = {}
 for name, role in Rules.ENEMIES do
-	LEAD[name] = role.speed * Rules.AGGRO / (Rules.ADVANCE + role.speed)
+	local run = role.speed * Rules.HURRY
+	LEAD[name] = role.speed * (Rules.AGGRO - Rules.CHARGE) / (Rules.ADVANCE + role.speed) + run * Rules.CHARGE / (Rules.ADVANCE + run)
+end
+
+-- The battlefield changes every five stages, right after an elite. After the third it starts
+-- over at another time of day. Each place has its own set pieces.
+Stage.THEMES = { "bedroom", "desk", "railway" }
+Stage.CHAPTER = 5
+function Stage.theme(stage: number): (string, number)
+	local chapter = math.floor((stage - 1) / Stage.CHAPTER)
+	return Stage.THEMES[chapter % #Stage.THEMES + 1], math.floor(chapter / #Stage.THEMES)
 end
 -- New enemies arrive one at a time, each with a stage that shows them alone first.
 Stage.RUNNERS, Stage.HEAVIES = 4, 7
@@ -76,7 +86,7 @@ local ALL_SHAPES = { "line", "cluster", "wedge", "column", "flanks", "scatter" }
 -- How hard a stage presses a player who is exactly on par. Rises quickly over the first
 -- stages and then levels off. Every fifth stage is an elite; the one after it is calmer.
 function Stage.difficulty(stage: number): number
-	local base = 0.47 + 0.94 * (1 - 1 / (1 + (stage - 1) / 11))
+	local base = 0.62 + 0.6 * (1 - 1 / (1 + (stage - 1) / 11))
 	return base * ({ 0.94, 1, 1.05, 1, 1.14 })[(stage - 1) % 5 + 1]
 end
 
@@ -86,10 +96,11 @@ local EASE = { 1, 0.86, 0.86, 0.72, 0.72, 0.58, 0.4 }
 
 local function newContext(stage: number, relief: number, rng: any)
 	local ease = EASE[relief + 1]
+	local theme, tour = Stage.theme(stage)
 	return {
-		stage = stage, rng = rng, z = 44, weapon = Rules.expectedWeapon(stage), expected = Rules.armySize(Rules.expectedArmyLevel(stage)),
-		boost = 1, difficulty = Stage.difficulty(stage) * ease, nextId = 0,
-		enemies = {}, rows = {}, crates = {}, hazards = {}, beats = {}, marks = {},
+		stage = stage, rng = rng, z = 32, weapon = Rules.expectedWeapon(stage), expected = Rules.armySize(Rules.expectedArmyLevel(stage)),
+		boost = 1, difficulty = Stage.difficulty(stage) * ease, nextId = 0, theme = theme, tour = tour, walls = 0, coins = 0, deadly = 0,
+		enemies = {}, rows = {}, crates = {}, hazards = {}, roads = {}, trains = {}, beats = {}, marks = {},
 	}
 end
 
@@ -110,7 +121,7 @@ local function mixed(c: any): any
 end
 
 -- mix: runners as a share of the pack, heavies as a number at its front.
-local function wave(c: any, z: number, seconds: number, count: number, shape: string, x: number?, mix: any?)
+local function wave(c: any, z: number, seconds: number, count: number, shape: string, x: number?, mix: any?, fierce: number?)
 	local rng = c.rng
 	local mix = mix or mixed(c)
 	-- Crowds grow with the squad and over the first stages. Total strength does not
@@ -126,7 +137,7 @@ local function wave(c: any, z: number, seconds: number, count: number, shape: st
 		bites += Rules.ENEMIES[role].bite
 	end
 	local hp = seconds * c.difficulty * unit(c) / hps
-	local bite = c.expected * 0.55 * c.difficulty / bites
+	local bite = c.expected * 0.55 * (fierce or 1) * c.difficulty / bites
 	local shift = 0
 	if x then
 		local sum = 0
@@ -163,12 +174,28 @@ local function strays(c: any, from: number, to: number)
 	end
 end
 
+-- Who guards the bigger reward. Sometimes a few that are easily shot, sometimes a crowd led by
+-- Heavies that costs more than the reward is worth: the size of the pack tells the player.
+local function guards(c: any, z: number, x: number)
+	local rng = c.rng
+	local roll = if c.stage < 3 then 0.3 else rng:unit()
+	if roll < 0.42 then
+		wave(c, z, 1.3, rng:int(4, 5), "cluster", x, { runners = 0, heavies = 0 }, 0.8)
+	elseif roll < 0.5 or c.deadly >= 2 then
+		wave(c, z, 2.6, rng:int(8, 9), "cluster", x, { runners = 0, heavies = 0 })
+	else
+		c.deadly += 1 -- at most two of these in a stage
+		wave(c, z, 5.4, rng:int(13, 15), "cluster", x, { runners = 0, heavies = if c.stage >= Stage.HEAVIES then 2 else 0 }, 2.1)
+	end
+end
+
 local function shape(c: any): string
 	return c.rng:pick(if c.stage < 4 then EARLY_SHAPES else ALL_SHAPES)
 end
 
-local function crate(c: any, x: number, z: number, seconds: number, reward: string)
-	local value = if reward == "army" then Rules.nice(c.expected * c.rng:range(0.3, 0.5)) else 0.25
+-- share: soldiers as a share of the expected army, or coins as a share of the stage's loot.
+local function crate(c: any, x: number, z: number, seconds: number, reward: string, share: number?)
+	local value = if reward == "army" then Rules.nice(c.expected * (share or c.rng:range(0.3, 0.5))) elseif reward == "coins" then share or 0.12 else 0.25
 	table.insert(c.crates, {
 		x = x, z = z, hp = seconds * (0.75 + 0.25 * c.difficulty) * unit(c), reward = reward, value = value,
 		bite = math.max(1, math.floor(c.expected * 0.1 + 0.5)),
@@ -176,8 +203,22 @@ local function crate(c: any, x: number, z: number, seconds: number, reward: stri
 	-- The reference player is assumed to collect about half of these.
 	if reward == "army" then
 		c.expected += value * 0.5
-	else
+	elseif reward == "fire" then
 		c.boost += value * 0.4
+	else
+		c.coins += value
+	end
+end
+
+-- A wall of building blocks across the road. pieces: { { x, half width, seconds }, ... }. Shoot one
+-- piece down before arriving, or lose soldiers climbing over it.
+local function wall(c: any, z: number, pieces: { any })
+	c.walls += 1
+	for _, p in pieces do
+		table.insert(c.crates, {
+			x = p[1], z = z, half = p[2], hp = p[3] * (0.75 + 0.25 * c.difficulty) * unit(c), reward = "none", value = 0, wall = c.walls, thick = p[3] > 1,
+			bite = math.max(1, math.floor(c.expected * 0.13 + 0.5)),
+		})
 	end
 end
 
@@ -185,211 +226,335 @@ local function hazard(c: any, x: number, z: number, half: number)
 	table.insert(c.hazards, { x = x, z = z, half = half, bite = math.max(1, math.floor(c.expected * 0.14 + 0.5)) })
 end
 
-local function gate(c: any, kind: string)
-	local rng, e = c.rng, c.expected
-	if kind == "x" then
-		return { op = "x", value = if rng:chance(0.12) and c.stage > 5 then 3 else 2 }
-	elseif kind == "+" then
-		return { op = "+", value = Rules.nice(math.max(2, e * rng:range(0.45, 1.3))) }
-	elseif kind == "small" then
-		return { op = "+", value = Rules.nice(math.max(1, e * rng:range(0.2, 0.4))) }
-	elseif kind == "-" then
-		return { op = "-", value = Rules.nice(math.max(1, e * rng:range(0.15, 0.4))) }
-	end
-	return { op = "/", value = 2 }
+local function split(c: any, from: number, to: number)
+	table.insert(c.roads, { kind = "split", from = from, to = to, half = 0.8 })
+end
+
+local function train(c: any, x: number, z: number)
+	table.insert(c.trains, { x = x, z = z, bite = math.max(1, math.floor(c.expected * 0.24 + 0.5)) })
+end
+
+-- Gates are built from shares of the expected army.
+local function plus(c: any, low: number, high: number): any
+	return { op = "+", value = Rules.nice(math.max(1, c.expected * c.rng:range(low, high))) }
+end
+local function minus(c: any, low: number, high: number): any
+	return { op = "-", value = Rules.nice(math.max(1, c.expected * c.rng:range(low, high))) }
+end
+-- Counts up while it is shot at: from a share to a share, in so many seconds of fire.
+local function growing(c: any, from: number, to: number, seconds: number): any
+	local e = c.expected
+	local low, high = math.floor(e * from + 0.5), math.max(math.floor(e * from + 0.5) + 4, math.floor(e * to + 0.5))
+	local step = math.max(1, math.floor((high - low) / 12))
+	high = low + math.floor((high - low) / step) * step
+	return {
+		op = if low < 0 then "-" else "+", value = math.abs(low),
+		grow = { step = step, max = high, per = seconds * unit(c) * step / (high - low) },
+	}
 end
 
 -- Places a row and moves the expected army three quarters of the way to the best gate.
 -- Returns the x of the best and worst gates.
-local function row(c: any, z: number, kinds: { string }): (number, number)
+local function row(c: any, z: number, gates: { any }, keep: boolean?): (number, number)
 	local rng = c.rng
-	if rng:chance(0.5) then
-		local n = #kinds
+	if not keep and rng:chance(0.5) then
+		local n = #gates
 		for i = 1, math.floor(n / 2) do
-			kinds[i], kinds[n + 1 - i] = kinds[n + 1 - i], kinds[i]
+			gates[i], gates[n + 1 - i] = gates[n + 1 - i], gates[i]
 		end
 	end
-	local gates, half = {}, Rules.ROAD_HALF / #kinds
+	local half = Rules.ROAD_HALF / #gates
 	local best, worst, bestX, worstX = -math.huge, math.huge, 0, 0
-	for i, kind in kinds do
-		local g: any = gate(c, kind)
+	for i, g in gates do
 		-- Two gates of one kind always differ clearly: +7 or +6 is not a decision.
-		for _, other in gates do
-			if other.op == g.op and math.max(other.value, g.value) < 1.5 * math.min(other.value, g.value) then
-				g.value = Rules.nice(math.max(other.value, g.value) * 1.6 + 1)
+		for k = 1, i - 1 do
+			local other = gates[k]
+			if other.op == g.op and not g.grow and not other.grow and math.max(other.value, g.value) < 1.4 * math.min(other.value, g.value) then
+				g.value = Rules.nice(math.max(other.value, g.value) * 1.5 + 1)
 			end
 		end
 		g.x = -Rules.ROAD_HALF + half * (2 * i - 1)
 		g.half = half
 		local result = Rules.applyGate(c.expected, g.op, g.value)
+		if g.grow then
+			local signed = if g.op == "-" then -g.value else g.value
+			result = c.expected + signed + 0.6 * (g.grow.max - signed)
+		end
 		if result > best then
 			best, bestX = result, g.x
 		end
 		if result < worst then
 			worst, worstX = result, g.x
 		end
-		table.insert(gates, g)
 	end
 	table.insert(c.rows, { z = z, gates = gates })
 	c.expected = math.max(1, worst + (best - worst) * 0.75)
 	return bestX, worstX
 end
 
-local GOOD_ROWS = { { "x", "+" }, { "+", "small" }, { "x", "-" }, { "+", "/" }, { "+", "+" }, { "small", "x" } }
-local WIDE_ROWS = { { "+", "-", "x" }, { "small", "x", "/" }, { "-", "+", "small" } }
+-- Times two or a sum around the same size: which is better depends on the army that arrives.
+local function pair(c: any): { any }
+	local rng = c.rng
+	if rng:chance(0.5) then
+		return { { op = "x", value = 2 }, plus(c, 0.75, 1.25) }
+	elseif c.stage > 5 and rng:chance(0.2) then
+		return { { op = "x", value = 3 }, plus(c, 1.2, 1.7) }
+	end
+	return { plus(c, 0.7, 1), plus(c, 0.25, 0.4) }
+end
 
--- Each beat is one decision or fight. It returns the road it used.
+local function mice(share: number): any
+	return { runners = share, heavies = 0 }
+end
+local PLAIN = { runners = 0, heavies = 0 }
+local ONE, TWO = { runners = 0, heavies = 1 }, { runners = 0, heavies = 2 }
+
+-- Each beat is one question to the player. It returns the road it used.
 local BEATS: { [string]: (any) -> number } = {
+	-- Tests: can the squad shoot this down?
 	horde = function(c)
-		wave(c, c.z + 20, 2.1, c.rng:int(7, 10), shape(c))
-		return 62
-	end,
-	gates = function(c)
-		local wide = c.stage > 6 and c.rng:chance(0.3)
-		row(c, c.z + 24, table.clone(c.rng:pick(if wide then WIDE_ROWS else GOOD_ROWS)))
-		wave(c, c.z + 50, 1.2, c.rng:int(4, 6), shape(c))
-		return 70
-	end,
-	-- The better gate has a pack waiting behind it.
-	guarded = function(c)
-		local best = row(c, c.z + 34, table.clone(c.rng:pick(GOOD_ROWS)))
-		wave(c, c.z + 42, 2.2, c.rng:int(7, 9), "column", best)
-		return 78
-	end,
-	-- Two rewards, and usually time for only one.
-	crates = function(c)
-		local side = c.rng:sign()
-		crate(c, side * 6.2, c.z + 46, 1.35, "army")
-		crate(c, -side * 6.2, c.z + 46, 1.35, "fire")
-		wave(c, c.z + 66, 1.2, c.rng:int(4, 6), shape(c))
-		return 84
-	end,
-	-- A crate on one side while enemies arrive on the other.
-	bait = function(c)
-		local side = c.rng:sign()
-		crate(c, side * 7, c.z + 38, 1.2, if c.rng:chance(0.5) then "army" else "fire")
-		wave(c, c.z + 32, 1.6, c.rng:int(5, 8), "cluster", -side * 5.5)
-		return 66
-	end,
-	barricades = function(c)
-		local side = c.rng:sign()
-		for i = 0, c.rng:int(1, 2) do
-			hazard(c, side * c.rng:range(6, 7.5), c.z + 24 + i * 25, c.rng:range(3.6, 4.6))
-			wave(c, c.z + 32 + i * 25, 0.75, 3, "cluster", -side * 5)
-			side = -side
-		end
-		return 88
-	end,
-	-- The best gate sits right behind a barricade: cut in late or settle.
-	squeeze = function(c)
-		local best = row(c, c.z + 50, table.clone(c.rng:pick(GOOD_ROWS)))
-		hazard(c, best * 1.1, c.z + 26, 4)
-		wave(c, c.z + 64, 1.4, c.rng:int(5, 7), shape(c))
-		return 82
-	end,
-	-- Both gates hurt. Pick the smaller loss.
-	toll = function(c)
-		row(c, c.z + 22, { "-", "/" })
-		wave(c, c.z + 40, 0.9, 4, shape(c))
-		return 60
+		wave(c, c.z + 20, 2, c.rng:int(8, 11), shape(c))
+		return 52
 	end,
 	rush = function(c)
-		wave(c, c.z + 18, 1.7, c.rng:int(7, 9), "line")
-		wave(c, c.z + 42, 1.7, c.rng:int(7, 9), shape(c))
-		return 82
+		wave(c, c.z + 16, 1.5, c.rng:int(7, 9), "line")
+		wave(c, c.z + 42, 1.6, c.rng:int(7, 9), shape(c))
+		return 74
 	end,
 	-- Runners overtake everything: shoot them first or step aside.
 	stampede = function(c)
-		local pure = { runners = 1, heavies = 0 }
-		wave(c, c.z + 22, 1.2, c.rng:int(5, 7), "cluster", nil, pure)
-		wave(c, c.z + 46, 1.5, c.rng:int(6, 9), "scatter", nil, { runners = 0.6, heavies = 0 })
+		wave(c, c.z + 20, 1.1, c.rng:int(6, 8), "cluster", nil, mice(1))
+		wave(c, c.z + 44, 1.5, c.rng:int(7, 9), "scatter", nil, mice(0.6))
 		return 68
 	end,
 	-- Heavies shield the pack that walks behind them.
 	phalanx = function(c)
-		wave(c, c.z + 30, 2.9, c.rng:int(8, 10), if c.rng:chance(0.5) then "column" else "cluster", nil, { runners = 0, heavies = if c.stage > 14 then 3 else 2 })
+		wave(c, c.z + 28, 2.6, c.rng:int(8, 10), if c.rng:chance(0.5) then "column" else "cluster", nil, { runners = 0, heavies = if c.stage > 14 then 3 else 2 })
+		return 66
+	end,
+	-- A full block wall with a crowd piling up behind it. Pick the hole they pour out of.
+	siege = function(c)
+		wave(c, c.z + 20, 0.6, 4, "line", nil, PLAIN)
+		local thick = c.rng:int(-1, 1) * 8
+		local pieces = {}
+		for x = -8, 8, 8 do
+			table.insert(pieces, { x, 4, if x == thick then 1.7 else 0.8 })
+		end
+		wall(c, c.z + 56, pieces)
+		wave(c, c.z + 66, 1.9, c.rng:int(8, 11), "line", nil, PLAIN)
+		return 92
+	end,
+
+	-- Growth: more soldiers, but which way?
+	gates = function(c)
+		local best, other = row(c, c.z + 26, pair(c))
+		wave(c, c.z + 42, 1.7, c.rng:int(6, 8), "cluster", best)
+		wave(c, c.z + 48, 0.45, 3, "cluster", other, PLAIN)
 		return 68
 	end,
-	-- A Heavy stands before the crate with soldiers; the other side is nearly free.
-	vault = function(c)
+	-- One gate counts up while it is shot; the pack comes down the other side meanwhile.
+	charge = function(c)
 		local side = c.rng:sign()
-		wave(c, c.z + 34, 1.9, 4, "cluster", side * 6, { runners = 0, heavies = 1 })
-		crate(c, side * 6.4, c.z + 58, 0.9, "army")
-		return 76
-	end,
-	-- Soldiers now or power for the rest of the stage: the crate is behind the worse gate.
-	armory = function(c)
-		local _, worst = row(c, c.z + 26, table.clone(c.rng:pick(GOOD_ROWS)))
-		crate(c, math.clamp(worst, -6.4, 6.4), c.z + 52, 1.1, "fire")
-		wave(c, c.z + 66, 1.1, c.rng:int(4, 6), shape(c))
+		local slow = if c.stage > 3 and c.rng:chance(0.5) then growing(c, -0.35, 0.95, 2) else growing(c, 0.12, 1, 1.8)
+		local gates = if side < 0 then { slow, plus(c, 0.35, 0.5) } else { plus(c, 0.35, 0.5), slow }
+		wave(c, c.z + 34, 1, c.rng:int(4, 6), "cluster", -side * 6, PLAIN)
+		row(c, c.z + 54, gates, true)
+		wave(c, c.z + 70, 0.7, c.rng:int(4, 5), shape(c))
 		return 82
 	end,
-	-- Barricades left, right, left, with stragglers in the gaps.
+	-- Both gates hurt, but one can be shot clean.
+	toll = function(c)
+		row(c, c.z + 52, { growing(c, -0.5, 0.2, 2.1), { op = "/", value = 2 } })
+		wave(c, c.z + 38, 0.7, 4, "scatter", nil, PLAIN)
+		return 72
+	end,
+	recovery = function(c)
+		row(c, c.z + 22, { plus(c, 0.8, 1.1), { op = "x", value = 2 } })
+		crate(c, c.rng:sign() * c.rng:range(3, 6.5), c.z + 48, 0.6, "army", 0.2)
+		return 62
+	end,
+
+	-- Commitments: a divider holds the squad to the side it picked.
+	-- A big crate behind a guard, or a small one in peace.
+	divided = function(c)
+		local side = c.rng:sign()
+		split(c, c.z + 30, c.z + 92)
+		guards(c, c.z + 56, side * 6.4)
+		wave(c, c.z + 56, 0.45, 3, "cluster", -side * 6.4, PLAIN)
+		crate(c, side * 6.4, c.z + 84, 0.6, "army", 0.6)
+		crate(c, -side * 6.4, c.z + 84, 0.6, "army", 0.18)
+		return 102
+	end,
+	-- The better gate and the pack behind it, or the smaller one and an open road.
+	guarded = function(c)
+		local best, other = row(c, c.z + 38, pair(c))
+		split(c, c.z + 27, c.z + 82)
+		guards(c, c.z + 60, best / 6 * 6.4)
+		wave(c, c.z + 62, 0.4, 3, "cluster", other / 6 * 6.2, PLAIN)
+		return 92
+	end,
+	-- One Heavy or a crowd, equally strong. Every weapon has its favourite.
+	duel = function(c)
+		local side = c.rng:sign()
+		split(c, c.z + 28, c.z + 88)
+		wave(c, c.z + 56, 2.3, 1, "cluster", side * 6.4, ONE)
+		wave(c, c.z + 54, 2.3, c.rng:int(9, 11), "cluster", -side * 6.4, PLAIN)
+		crate(c, side * 6.4, c.z + 80, 0.4, "army", 0.3)
+		crate(c, -side * 6.4, c.z + 80, 0.4, "army", 0.3)
+		return 98
+	end,
+	-- Power for the rest of the stage costs soldiers now.
+	detour = function(c)
+		local side = c.rng:sign()
+		local lose, win = minus(c, 0.2, 0.28), plus(c, 0.22, 0.35)
+		row(c, c.z + 36, if side < 0 then { lose, win } else { win, lose }, true)
+		split(c, c.z + 27, c.z + 80)
+		crate(c, side * 6.4, c.z + 70, 0.8, "fire")
+		wave(c, c.z + 60, 0.7, 4, "cluster", -side * 6.4)
+		return 90
+	end,
+	-- Coins for the shop or soldiers for the fight.
+	coins = function(c)
+		local side = c.rng:sign()
+		split(c, c.z + 28, c.z + 86)
+		crate(c, side * 6.4, c.z + 76, 1.1, "coins", 0.13)
+		guards(c, c.z + 54, side * 6.4)
+		crate(c, -side * 6.4, c.z + 76, 0.8, "army", 0.35)
+		wave(c, c.z + 54, 0.5, 3, "cluster", -side * 6.4)
+		return 96
+	end,
+	-- A thick wall with a reward behind it, or a thin one with nothing.
+	walls = function(c)
+		local side = c.rng:sign()
+		wave(c, c.z + 22, 0.5, 4, "line", nil, PLAIN)
+		wall(c, c.z + 54, { { side * 6, 6, 1.7 }, { -side * 6, 6, 0.6 } })
+		split(c, c.z + 56, c.z + 92)
+		crate(c, side * 6.4, c.z + 82, 0.4, if c.rng:chance(0.5) then "army" else "fire", 0.45)
+		wave(c, c.z + 78, 0.6, 4, "cluster", -side * 6.4)
+		return 102
+	end,
+	-- The road narrows. Everything on the bridge comes straight at the squad.
+	bridge = function(c)
+		local side = c.rng:sign()
+		crate(c, side * 8, c.z + 34, 0.9, "army", 0.35)
+		table.insert(c.roads, { kind = "bridge", from = c.z + 52, to = c.z + 108, half = 6.6 })
+		wave(c, c.z + 56, 1.7, c.rng:int(8, 10), "column", 0)
+		wave(c, c.z + 84, 1, c.rng:int(5, 6), "column", 0)
+		return 120
+	end,
+	-- The train clears its lane, wind-ups included. The crate lies on the rails.
+	crossing = function(c)
+		local side = c.rng:sign()
+		wave(c, c.z + 40, 1.9, c.rng:int(8, 10), "column", side * 6.2, PLAIN)
+		train(c, side * 6.2, c.z + 62)
+		crate(c, side * 6.2, c.z + 94, 1.1, "army", 0.45)
+		wave(c, c.z + 92, 0.6, 4, "cluster", -side * 6)
+		return 106
+	end,
+
+	-- Greed: how much can be carried away?
+	greedy = function(c)
+		local side = c.rng:sign()
+		crate(c, side * 6.4, c.z + 50, 1.6, "army", 0.45)
+		crate(c, -side * 6.4, c.z + 50, 1.6, "fire")
+		wave(c, c.z + 66, 0.9, c.rng:int(4, 6), shape(c))
+		return 80
+	end,
+	-- A Heavy stands before the crate, or two with company; the other side is nearly free.
+	guard = function(c)
+		local side = c.rng:sign()
+		if c.rng:chance(0.5) then
+			wave(c, c.z + 34, 1.2, 1, "cluster", side * 7, ONE, 0.7)
+		else
+			wave(c, c.z + 34, 4.4, 5, "cluster", side * 7, TWO, 1.7)
+		end
+		crate(c, side * 6.4, c.z + 58, 0.8, "army", 0.45)
+		wave(c, c.z + 50, 0.4, 3, "cluster", -side * 6, PLAIN)
+		return 74
+	end,
+	mice = function(c)
+		local side = c.rng:sign()
+		wave(c, c.z + 32, 1.2, c.rng:int(6, 8), "cluster", -side * 5, mice(1))
+		crate(c, side * 6.4, c.z + 52, 1.2, "fire")
+		return 66
+	end,
+	zipper = function(c)
+		local side = c.rng:sign()
+		for i = 0, 2 do
+			crate(c, side * 6.6, c.z + 36 + i * 22, 0.5, if i == 2 then "coins" else "army", if i == 2 then 0.08 else 0.16)
+			side = -side
+		end
+		wave(c, c.z + 52, 1.5, c.rng:int(7, 9), "column", 0)
+		return 92
+	end,
+	-- Barricades left, right, left; what pays lies in the pockets behind them.
 	slalom = function(c)
 		local side = c.rng:sign()
 		for i = 0, 2 do
-			hazard(c, side * c.rng:range(6.2, 7.4), c.z + 22 + i * 23, c.rng:range(4, 4.6))
+			hazard(c, side * c.rng:range(6.2, 7.4), c.z + 22 + i * 24, c.rng:range(4, 4.6))
+			if i < 2 then
+				crate(c, side * 6.4, c.z + 38 + i * 24, 0.3, "army", 0.12)
+			end
 			side = -side
 		end
-		wave(c, c.z + 80, 1.2, c.rng:int(4, 6), "wedge")
-		return 92
-	end,
-	recovery = function(c)
-		row(c, c.z + 22, { "+", "x" })
-		if c.rng:chance(0.5) then
-			crate(c, c.rng:range(-6, 6), c.z + 58, 0.8, "army")
-			return 72
-		end
-		return 48
+		wave(c, c.z + 84, 1.2, c.rng:int(5, 7), "wedge")
+		return 98
 	end,
 }
+Stage.BEATS = BEATS
 
-local OPENING = { "horde", "gates", "horde", "crates", "guarded", "gates", "horde" }
-local ROWS = { gates = true, guarded = true, squeeze = true, recovery = true, toll = true, armory = true }
-local MIDDLE = { "horde", "guarded", "crates", "bait", "gates" }
-local FULL = { "horde", "guarded", "crates", "bait", "gates", "barricades", "squeeze", "rush", "toll", "guarded", "bait" }
--- Encounters join the draw one after another, so a new stage regularly brings something new.
-local LATER = { { 4, "stampede" }, { 5, "slalom" }, { 6, "armory" }, { 6, "armory" }, { 7, "phalanx" }, { 8, "vault" }, { 9, "vault" }, { 10, "stampede" } }
-local SHOWN = { [4] = "stampede", [5] = "slalom", [7] = "phalanx", [8] = "vault" } -- certain to appear there
+-- What a beat is for, from which stage it appears, and in which places it is at home.
+local POOL = {
+	grow = { { "gates", 1 }, { "charge", 1 }, { "charge", 3 }, { "toll", 7 } },
+	commit = {
+		{ "guarded", 2 }, { "divided", 2 }, { "walls", 3 }, { "coins", 4 }, { "bridge", 6, "desk" }, { "bridge", 12, "railway" }, { "bridge", 21 },
+		{ "duel", 8 }, { "detour", 7 }, { "crossing", 11, "railway" }, { "crossing", 11, "railway" }, { "walls", 16, "bedroom" }, { "bridge", 6, "desk" },
+	},
+	test = { { "horde", 1 }, { "rush", 2 }, { "stampede", 4 }, { "siege", 5 }, { "phalanx", 7 }, { "siege", 16, "bedroom" } },
+	greed = { { "greedy", 1 }, { "slalom", 4 }, { "zipper", 5 }, { "mice", 5 }, { "guard", 8 }, { "slalom", 6, "desk" } },
+}
+local SHAPE = { "grow", "commit", "test", "greed", "commit", "grow", "commit", "greed" }
+-- The first stages teach one thing at a time; later ones show a new thing for certain.
+local FIRST = {
+	{ "horde", "gates", "greedy", "charge", "horde" },
+	{ "gates", "horde", "divided", "charge", "rush" },
+	{ "horde", "charge", "walls", "greedy", "guarded", "rush" },
+}
+local SHOWN = { [4] = "stampede", [5] = "siege", [6] = "bridge", [7] = "phalanx", [8] = "duel", [9] = "detour", [11] = "crossing", [12] = "crossing" }
 
 local function plan(c: any): { string }
 	local stage, rng = c.stage, c.rng
-	if stage == 1 then
-		return OPENING
+	if FIRST[stage] then
+		return FIRST[stage]
 	end
-	local count = math.min(9, 6 + math.floor(stage / 3)) + rng:int(0, 1)
-	local bag = table.clone(if stage < 3 then MIDDLE else FULL)
-	for _, later in LATER do
-		if stage >= later[1] then
-			table.insert(bag, later[2])
-		end
-	end
-	local shown, showAt = SHOWN[stage], 3
-	local out, sinceRow, tolls = { if rng:chance(0.5) then "horde" else "gates" }, 0, 0
-	if not ROWS[out[1]] then
-		sinceRow = 1
-	end
-	while #out < count do
-		local last, beat = out[#out], nil
-		if last == "rush" or last == "toll" then
-			beat = "recovery"
-		elseif shown and #out >= showAt - 1 then
-			beat, shown = shown, nil
-		elseif sinceRow >= 2 then
-			beat = rng:pick({ "gates", "guarded", if stage < 3 then "gates" else "squeeze" })
-		else
-			for _ = 1, 6 do
-				beat = rng:pick(bag)
-				if beat ~= last and not (beat == "toll" and (tolls > 0 or #out < 4)) and not (ROWS[beat] and ROWS[last]) then
-					break
-				end
-				beat = "horde"
+	local count = math.min(8, 6 + math.floor(stage / 8))
+	local shown, out, used = SHOWN[stage], {}, {}
+	local function draw(kind: string): string
+		local bag = {}
+		for _, item in POOL[kind] do
+			local fits = stage >= item[2] and (not item[3] or item[3] == c.theme)
+			if fits and out[#out] ~= item[1] and (used[item[1]] or 0) < (if kind == "commit" then 1 else 2) then
+				table.insert(bag, item[1])
 			end
 		end
-		tolls += if beat == "toll" then 1 else 0
-		sinceRow = if ROWS[beat :: string] then 0 else sinceRow + 1
-		table.insert(out, beat :: string)
+		return if #bag > 0 then rng:pick(bag) else "horde"
 	end
+	local function add(name: string)
+		used[name] = (used[name] or 0) + 1
+		table.insert(out, name)
+	end
+	add(if rng:chance(0.6) then "horde" else draw("test"))
+	for i = 1, count - 2 do
+		local kind = SHAPE[i]
+		if shown and kind == (if POOL.test[1] and (shown == "stampede" or shown == "siege" or shown == "phalanx") then "test" else "commit") then
+			add(shown)
+			shown = nil
+		else
+			add(draw(kind))
+		end
+	end
+	-- Right before the Brute there is always something to gain.
+	add(if out[#out] == "recovery" then "horde" else "recovery")
 	return out
 end
 
@@ -407,32 +572,62 @@ function Stage.generate(stage: number, relief: number): any
 	end
 
 	local elite = Rules.isElite(stage)
-	local boss = {
+	local boss: any = {
 		id = 100000, x = 0, boss = true, radius = 3.1,
 		role = "boss", hp = (if elite then 15 else 12) * math.clamp(c.difficulty, 0.8, 1.2) * unit(c), -- long enough to attack
 		-- One slam costs about a quarter of the squad.
 		bite = math.max(1, math.floor(c.expected * (0.14 + 0.12 * c.difficulty) + 0.5)),
 	}
-	-- The newest routine right when it appears, afterwards any that is known.
+	-- The newest routine right when it appears, afterwards any that is known. Below half his
+	-- health he gets angry and uses a harder one.
 	local known = {}
 	for _, r in if elite then Rules.ELITE_ROUTINES else Rules.ROUTINES do
 		if stage >= r.from then
 			table.insert(known, r)
 		end
 	end
-	local routine = if stage < 20 and rng:chance(0.7) then known[#known] else rng:pick(known)
+	local pickFrom = if stage < 20 and rng:chance(0.7) then #known else rng:int(1, #known)
+	local routine = known[pickFrom]
 	boss.moves, boss.tip, boss.pace = routine.moves, routine.tip, if stage < 6 then 1 else rng:range(0.88, 1.08)
+	boss.rage = if stage > 2 then Rules.RAGE[rng:int(1, math.min(#Rules.RAGE, 1 + math.floor(stage / 4)))] else nil
 	table.insert(c.marks, { z = c.z, power = unit(c) / c.weapon })
+	-- Every arena is set up differently: open, supplies to fight over, a fort of blocks around him,
+	-- or a pair of guards at his side.
+	local length = c.z + 12
+	local arenas = { "open" }
+	if stage >= 2 then table.insert(arenas, "supply") end
+	if stage >= 4 then table.insert(arenas, "fort") end
+	if stage >= 7 then table.insert(arenas, "guards") end
+	local arena = if stage < 3 then arenas[#arenas] else arenas[(stage + math.floor(stage / 5)) % #arenas + 1]
+	local calm = c.expected
+	if arena == "supply" then
+		local side = rng:sign()
+		crate(c, side * 7.4, length + 25, 1.3, "army", 0.35)
+		crate(c, -side * 7.4, length + 25, 1.3, "fire")
+	elseif arena == "fort" then
+		local thick = rng:int(-1, 1) * 8
+		wall(c, length + 22, { { -8, 4, if thick == -8 then 1.6 else 0.8 }, { 0, 4, if thick == 0 then 1.6 else 0.8 }, { 8, 4, if thick == 8 then 1.6 else 0.8 } })
+	end
+	c.expected = calm
 	local escorts, at = {}, 3
+	if arena == "guards" then
+		for _, side in { -1, 1 } do
+			table.insert(escorts, {
+				id = 100000 + #escorts + 1, role = "heavy", at = 0.6, ahead = 46, x = side * 7, radius = Rules.ENEMIES.heavy.radius, offset = side * 0.5,
+				hp = 1.1 * c.difficulty * unit(c), bite = math.max(1, math.floor(c.expected * 0.13 + 0.5)),
+			})
+		end
+		at = 6
+	end
 	for group = 1, if elite then 4 else 3 do
 		local side, count = rng:sign(), rng:int(3, 5)
 		-- Later his helpers are not always Grunts: a pair of Runners, or one Heavy.
-		local name = if stage > 8 and rng:chance(0.3) then "runner" elseif stage > 11 and rng:chance(0.25) then "heavy" else "grunt"
+		local name = if stage > 8 and rng:chance(0.3) then "runner" elseif stage > 11 and arena ~= "guards" and rng:chance(0.25) then "heavy" else "grunt"
 		count = if name == "heavy" then 1 else count
 		for i = 1, count do
 			table.insert(escorts, {
 				id = 100000 + #escorts + 1, role = name, at = at + (i - 1) * 0.28, x = side * rng:range(5, 10), radius = Rules.ENEMIES[name].radius,
-				hp = 0.85 * (if name == "runner" then 0.6 else 1) * c.difficulty * unit(c) / count, offset = rng:range(-1, 1),
+				hp = 0.8 * (if name == "runner" then 0.6 else 1) * c.difficulty * unit(c) / count, offset = rng:range(-1, 1),
 				bite = math.max(1, math.floor(c.expected * 0.14 / count + 0.5)),
 			})
 		end
@@ -444,15 +639,16 @@ function Stage.generate(stage: number, relief: number): any
 	table.sort(c.crates, function(a, b)
 		return if a.z == b.z then a.x < b.x else a.z < b.z
 	end)
-	local loot, length = 0, c.z + 12
+	-- Coin crates are part of the stage's loot, never on top of it.
+	local loot = 0
 	for _, e in c.enemies do
 		loot += e.hp
 	end
 	return {
-		loot = loot,
+		loot = loot / math.max(0.4, 1 - c.coins), theme = c.theme, tour = c.tour, arena = arena,
 		stage = stage, version = Stage.VERSION, relief = relief, seed = seed, elite = elite,
 		length = length, tankAt = math.floor(length * Rules.TANK.at), marks = c.marks, beats = c.beats, enemies = c.enemies, rows = c.rows, crates = c.crates,
-		hazards = c.hazards, boss = boss, escorts = escorts, expected = c.expected,
+		hazards = c.hazards, roads = c.roads, trains = c.trains, boss = boss, escorts = escorts, expected = c.expected,
 	}
 end
 
@@ -489,6 +685,34 @@ function Stage.check(layout: any): string?
 			end
 		end
 	end
+	-- Dividers and bridges leave open road between them, and nothing solid stands in their mouth.
+	local last = -math.huge
+	for i, r in layout.roads do
+		if r.from - Rules.ROADS.nose - Rules.ROADS.funnel < last or r.to <= r.from then
+			return `road {i} starts too early`
+		end
+		last = r.to + Rules.ROADS.tail
+		for _, h in layout.hazards do
+			if h.z > r.from - 20 and h.z < r.to + 8 then
+				return `road {i} has a barricade in it`
+			end
+		end
+	end
+	for i, t in layout.trains do
+		if math.abs(t.x) < Rules.TRAIN.half + 3 then
+			return `train {i} leaves no safe side`
+		end
+		for _, r in layout.roads do
+			if t.z > r.from - 24 and t.z - Rules.TRAIN.notice < r.to + 4 then
+				return `train {i} meets a divider or bridge`
+			end
+		end
+	end
+	for i, c in layout.crates do
+		if not (c.hp > 0 and c.hp < math.huge) or math.abs(c.x) > Rules.ROAD_HALF then
+			return `crate {i} is invalid`
+		end
+	end
 	for i, e in layout.enemies do
 		if not Rules.ENEMIES[e.role] or e.hp ~= e.hp or e.hp <= 0 or e.hp == math.huge or e.bite < 1 or math.abs(e.x) > Rules.ROAD_HALF then
 			return `enemy {i} is invalid`
@@ -507,7 +731,7 @@ function Stage.simulate(layout: any, options: any?): any
 		layout = layout, weapon = o.weapon or "rifle", tank = o.tank, ratio = (o.ratio or Rules.expectedWeapon(layout.stage)) / Rules.WEAPONS.rifle.dps,
 		army = o.army or Rules.armySize(Rules.expectedArmyLevel(layout.stage)),
 	}, o.dt or 1 / 20)
-	local bot = Bot.new(sim, o.seed or layout.seed, o.skill or 0.7)
+	local bot = Bot.new(sim, o.seed or layout.seed, o.skill or 0.7, o.manner)
 	local steps = 0
 	while sim.status == "run" or sim.status == "boss" do
 		sim:step(bot:goal())

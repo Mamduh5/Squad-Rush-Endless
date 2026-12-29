@@ -3,7 +3,7 @@
 local SoundService = game:GetService("SoundService")
 local Audio = {}
 
-type Clip = { id: number, volume: number, voices: number, speed: number?, vary: number?, from: number?, to: number? }
+type Clip = { id: number, volume: number, voices: number, speed: number?, vary: number?, from: number?, to: number?, also: { { any } }? }
 local CLIPS: { [string]: Clip } = {}
 Audio.CLIPS = CLIPS
 
@@ -77,6 +77,10 @@ function Audio.play(name: string, gap: number?, pitch: number?)
 	p.PlaybackSpeed = (clip.speed or 1) * (pitch or 1) * (1 + (math.random() * 2 - 1) * vary)
 	p.TimePosition = clip.from or 0
 	p:Play()
+	-- also: { name, seconds later }. Second layers give one library sound several characters.
+	for _, layer in clip.also or {} do
+		task.delay(layer[2], Audio.play, layer[1])
+	end
 end
 
 -- One track at a time: "lobby" or "battle".

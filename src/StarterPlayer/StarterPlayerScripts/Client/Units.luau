@@ -47,11 +47,11 @@ for name, weapon in Rules.WEAPONS do
 end
 -- Legs: steps per second, stride, sideways roll. A Runner scurries, a Heavy stomps.
 local GAIT: { [string]: { number } } = {
-	grunt = { 11, 0.8, 0.09 }, runner = { 21, 1.05, 0.05 }, heavy = { 6.5, 0.5, 0.13 }, boss = { 5, 0.8, 0.09 }, king = { 5, 0.8, 0.09 },
+	grunt = { 9, 0.75, 0.09 }, runner = { 21, 1.05, 0.05 }, heavy = { 6, 0.5, 0.13 }, boss = { 5, 0.8, 0.09 }, king = { 5, 0.8, 0.09 },
 }
 local SHADOW = { runner = 2.2, heavy = 3.7 }
 local KEY = C(0, 2.0, 0.75) * A(0.42, 0, 0) -- where the Brute's wind-up key sits
-Units.SCALE = { grunt = 1.12, runner = 1.2, heavy = 1.35, boss = 2.75, king = 2.95 }
+Units.SCALE = { grunt = 1.32, runner = 1.4, heavy = 1.6, boss = 2.9, king = 3.1 }
 Units.elite = false -- an elite stage's Brute wears a crown
 
 local pools: { [string]: { any } } = {}
@@ -105,7 +105,7 @@ end
 
 -- Build the pools a few models per frame, so the first stage does not stutter.
 function Units.warm(gun: string)
-	for _, want in { { gun, Rules.MAX_VISIBLE }, { "grunt", 44 }, { "runner", 18 }, { "heavy", 7 }, { "boss", 1 } } do
+	for _, want in { { gun, Rules.MAX_VISIBLE + 8 }, { "grunt", 40 }, { "runner", 16 }, { "heavy", 7 }, { "boss", 1 } } do
 		local kind = want[1]
 		for i = 1, want[2] do
 			Units.give(newRig(kind))
@@ -185,17 +185,25 @@ end
 local squad: { any } = {}
 local weapon = "rifle"
 local falling: { any } = {}
-local MAX_FALLING = 26
+local MAX_FALLING = 30
+local tank: any = nil
 Units.squad = squad
 Units.escort = 0 -- 0 without a tank, 1 once it has taken its place
-Units.ROOM = Rules.TANK_ROOM -- places in the middle that the tank takes up
 
-local function slot(i: number): (number, number)
-	-- A sunflower spiral packs any count evenly, and joining or leaving moves nobody else.
-	-- With a tank in the middle, the infantry forms up around it.
-	local r = 0.72 * math.sqrt(i - 0.5 + Units.ROOM * Units.escort)
-	local a = i * 2.399963
-	return r * math.cos(a), r * math.sin(a)
+-- Standards show an army that is larger than what is drawn: one more each time it doubles.
+local flags: { any } = {}
+local MAX_FLAGS = 8
+local BEARERS = { 2, 5, 1, 6, 8, 11, 7, 12 }
+local function setFlags(count: number)
+	count = math.min(count, MAX_FLAGS)
+	while #flags < count do
+		local p = Assets.Standard:Clone()
+		p.CastShadow, p.CFrame, p.Parent = false, HIDDEN, folder
+		table.insert(flags, { part = p, rest = p:GetAttribute("Rest"), age = 0 })
+	end
+	while #flags > count do
+		table.remove(flags).part:Destroy()
+	end
 end
 
 local function fall(rig: any, root: CFrame, push: Vector3, heavy: boolean?)
@@ -208,9 +216,10 @@ end
 function Units.setWeapon(name: string)
 	if name ~= weapon then
 		weapon = name
-		local count = #squad
+		local count, carried = #squad, #flags
 		Units.clearSquad()
 		Units.setCount(count, true)
+		setFlags(carried)
 	end
 end
 
@@ -219,20 +228,32 @@ function Units.clearSquad()
 		Units.give(s.rig)
 	end
 	table.clear(squad)
+	setFlags(0)
 end
 
-function Units.setCount(army: number, instant: boolean?)
+-- wait: seconds before the first new soldier appears.
+function Units.setCount(army: number, instant: boolean?, wait: number?)
 	local want = math.min(army, Rules.MAX_VISIBLE)
+	local late = wait or 0
 	while #squad < want do
 		local i = #squad + 1
-		local x, z = slot(i)
+		local x, z = Rules.slot(i, want, tank ~= nil)
 		table.insert(squad, {
-			rig = Units.take(weapon), x = x * 1.3, z = if instant then z else z + 5, y = 0,
-			phase = math.random() * 6.28, grow = if instant then 1 else 0, kick = 0,
+			rig = Units.take(weapon), x = x, z = if instant then z else z + 2.5, phase = (i * 0.37) % 1 * 1.1,
+			grow = if instant then 1 else -late, kick = 0, hop = 0,
 		})
+		late += 0.04 -- recruits hop in one after another
 	end
 	while #squad > want do
 		Units.give(table.remove(squad).rig)
+	end
+	setFlags(Rules.standards(army))
+end
+
+-- A wave of little jumps from front to back: the squad grew.
+function Units.rally()
+	for i, s in squad do
+		s.hop = 1 + i * 0.05
 	end
 end
 
@@ -243,34 +264,41 @@ function Units.casualties(count: number, armyAfter: number, near: number, root: 
 		return -- an earlier hit in the same step already took the last soldier
 	end
 	local before = armyAfter + count
-	local lost = math.clamp(math.ceil(drawn * count / math.max(1, before)), 1, math.min(8, drawn))
+	local lost = math.clamp(math.ceil(drawn * count / math.max(1, before)), 1, math.min(12, drawn))
 	for _ = 1, lost do
 		local best, score = nil, math.huge
 		for i, s in squad do
-			local d = math.abs(s.x - near) + s.z * 0.5 + math.random()
+			local d = math.abs(s.x - near) + s.z * 0.6 + math.random() * 1.5
 			if d < score then
 				best, score = i, d
 			end
 		end
 		if best then
 			local s = table.remove(squad, best)
-			fall(s.rig, root * C(s.x, 0, s.z), V(math.random(-4, 4), 11, 9))
+			fall(s.rig, root * C(s.x, 0, s.z), V(math.random(-6, 6), 13, 10))
 		end
 	end
-	Units.setCount(armyAfter)
+	Units.setCount(armyAfter, false, 0.3) -- a gap stays open for a moment before others step in
 end
 
+-- The first ranks do the shooting. Slots are counted from the front.
 function Units.recoil()
-	for _ = 1, math.min(#squad, 10) do
-		squad[math.random(#squad)].kick = 1
+	for i = 1, math.min(#squad, 12) do
+		if math.random() < 0.7 then
+			squad[i].kick = 1
+		end
 	end
 end
 
 -- Muzzle positions of a few front soldiers, for flashes.
 function Units.muzzles(root: CFrame, count: number): { Vector3 }
 	local out = {}
-	for _ = 1, math.min(count, #squad) do
-		local s = squad[math.random(#squad)]
+	local front = math.min(#squad, if tank then 2 else Rules.files(#squad))
+	for _ = 1, math.min(count, front + 1) do
+		local s = squad[math.random(front)]
+		if s.grow < 0.5 then
+			continue
+		end
 		table.insert(out, (root * C(s.x + 0.2, 1.8, s.z - 2.9)).Position)
 	end
 	return out
@@ -278,16 +306,18 @@ end
 
 -- mode: "run", "aim" or "cheer"
 function Units.drawSquad(root: CFrame, dt: number, lean: number, mode: string, clock: number)
-	local pull = 1 - math.exp(-14 * dt)
+	local pull = 1 - math.exp(-9 * dt)
+	local count, escorted = #squad, tank ~= nil
 	for i, s in squad do
-		local x, z = slot(i)
+		local x, z = Rules.slot(i, count, escorted)
 		s.x += (x - s.x) * pull
 		s.z += (z - s.z) * pull
 		s.kick = math.max(0, s.kick - dt * 9)
-		s.grow = math.min(1, s.grow + dt * 5)
+		s.hop = math.max(0, s.hop - dt * 3.2)
+		s.grow = math.min(1, s.grow + dt * (if s.grow < 0 then 1 else 4.5))
 		local swing, bob, tilt = 0, 0, C()
 		if mode == "run" then
-			local t = clock * 13 + s.phase
+			local t = clock * 13 + math.abs(s.z) * 0.12 -- in step, rank by rank
 			swing = math.sin(t) * 0.75
 			bob = math.abs(math.cos(t)) * 0.13
 			tilt = A(-0.07 + s.kick * 0.1, 0, 0)
@@ -300,18 +330,25 @@ function Units.drawSquad(root: CFrame, dt: number, lean: number, mode: string, c
 			bob = math.sin(clock * 2.4 + s.phase) * 0.03
 			tilt = A(s.kick * 0.1, 0, 0)
 		end
-		local drop = (1 - s.grow) ^ 2 * 5
+		-- Recruits jump in from behind and land in their place.
+		local fresh = 1 - math.max(0, s.grow)
+		local drop = if s.grow < 0 then -400 else math.sin(fresh * math.pi) * 2.6 + (if s.hop > 0 and s.hop < 1 then math.sin(s.hop * math.pi) * 1.1 else 0)
 		local ground = if mode == "cheer" then bob else 0
 		local aim = if mode == "cheer" then 0.42 + math.sin(clock * 9 + s.phase) * 0.3 elseif mode == "run" then math.sin(clock * 13 + s.phase) * 0.05 + s.kick * 0.2 else s.kick * 0.2
-		pose(s.rig, root * C(s.x, drop + ground, s.z + s.kick * 0.12) * A(0, 0, -lean), swing, if mode == "cheer" then 0 else bob, tilt, aim)
+		pose(s.rig, root * C(s.x, drop + ground, s.z + s.kick * 0.16 + fresh * 3) * A(0, 0, -lean), swing, if mode == "cheer" then 0 else bob, tilt, aim)
+	end
+	for i, f in flags do
+		local s = squad[BEARERS[i]] or squad[1]
+		f.age += dt
+		table.insert(parts, f.part)
+		table.insert(frames, if not s or s.grow < 1 then HIDDEN else root * C(s.x - 0.35, 1.2 + math.max(0, 1 - f.age * 3) * 4, s.z + 0.55) * A(0.1 + math.sin(clock * 5 + i) * 0.05, math.sin(clock * 3.4 + i * 1.7) * 0.25, math.sin(clock * 4.2 + i) * 0.05) * f.rest)
 	end
 end
 
 ------------------------------------------------------------------------- tank
--- One support tank. It rolls in from behind and takes the middle of the formation.
-local TANK = 0.9
+-- One support tank. It rolls in from behind and takes the front of the formation, soldiers on both sides.
+local TANK = 0.86
 local MOUNT, BREECH = V(0, 2.1, 0.1) * TANK, V(0, 2.78, -1.6) * TANK
-local tank: any = nil
 function Units.setTank(on: boolean, instant: boolean?)
 	if on and not tank then
 		tank = { time = if instant then 9 else 0, kick = 0, aim = 0 }
@@ -337,7 +374,7 @@ function Units.fireTank()
 end
 
 function Units.tankMuzzle(root: CFrame): Vector3
-	return (root * C(0, 2.78 * TANK, -4.1 * TANK)).Position
+	return (root * C(0, 2.78 * TANK, Rules.tankSlot(#squad) - 4.1 * TANK)).Position
 end
 
 -- aim: sideways angle of the turret toward its target
@@ -349,14 +386,16 @@ function Units.drawTank(root: CFrame, dt: number, moving: boolean, clock: number
 		return
 	end
 	tank.time += dt
-	tank.kick = math.max(0, tank.kick - dt * 3.2)
+	tank.kick = math.max(0, tank.kick - dt * 2.6)
+	local home = Rules.tankSlot(#squad)
+	tank.z = home + ((tank.z or home) - home) * math.exp(-5 * dt)
 	tank.aim += (aim - tank.aim) * (1 - math.exp(-7 * dt))
 	Units.escort = math.min(1, tank.time / 0.7)
 	local arrive = 1 - math.min(1, tank.time / 0.9)
 	local rumble = if moving then math.sin(clock * 31) * 0.035 else 0
-	local hull = root * C(0, rumble, arrive ^ 2 * 24 + tank.kick * 0.25) * A(tank.kick * 0.07 + math.sin(clock * 9) * (if moving then 0.012 else 0), 0, 0)
+	local hull = root * C(0, rumble, tank.z + arrive ^ 2 * 24 + tank.kick ^ 2 * 0.7) * A(tank.kick ^ 2 * 0.12 + math.sin(clock * 9) * (if moving then 0.012 else 0), 0, 0)
 	local turret = hull * C(MOUNT) * A(0, tank.aim, 0) * C(-MOUNT)
-	local gun = turret * C(0, 0, tank.kick ^ 2 * 0.9)
+	local gun = turret * C(0, 0, tank.kick ^ 3 * 1.3)
 	for name, cf in { TankHull = hull, TankTurret = turret, TankGun = gun } do
 		table.insert(parts, tank[name].part)
 		table.insert(frames, cf * tank[name].rest)
@@ -439,7 +478,11 @@ function Units.drawEnemies(list: { any }, alpha: number, dt: number, clock: numb
 		if e.boss and e.state ~= "walk" then
 			running = false
 		end
-		local t = clock * (if running then gait[1] else 2.5) + view.phase
+		-- They march in step and break into a run for the last stretch, leaning into it.
+		local charge = running and not e.boss and e.z - squadZ < Rules.CHARGE
+		view.charge = (view.charge or 0) + ((if charge then 1 else 0) - (view.charge or 0)) * (1 - math.exp(-8 * dt))
+		view.step = (view.step or 0) + dt * (if running then gait[1] * (1 + 0.6 * view.charge) else 2.5)
+		local t = view.step + view.phase * (if e.boss then 1 else 0.12 + view.charge * 0.5)
 		local amount = if running then gait[2] else 0.08
 		local lift, lean, roll = 0, 0, math.sin(t) * gait[3]
 		if e.boss then
@@ -469,7 +512,7 @@ function Units.drawEnemies(list: { any }, alpha: number, dt: number, clock: numb
 		cool(view.rig, dt)
 		local rise = math.min(1, view.age * 3)
 		local root = C(x, (rise - 1) * 3 * view.rig.scale, -z - view.push * (if CROWD[view.rig.kind] then 0.5 else 0.15)) * A(0, math.pi + math.sin(t * 0.5) * 0.08, 0)
-		pose(view.rig, root, math.sin(t) * amount, math.abs(math.cos(t)) * 0.16 * view.rig.scale * amount, A(view.push * (if CROWD[view.rig.kind] then 0.28 else 0.05) + lean, 0, roll), math.sin(t) * 0.22 * amount, lift, clock * (if e.state == "warn" then 14 elseif e.state == "stun" then 0.4 else 2.2))
+		pose(view.rig, root, math.sin(t) * amount, math.abs(math.cos(t)) * 0.16 * view.rig.scale * amount, A(view.push * (if CROWD[view.rig.kind] then 0.28 else 0.05) + lean - 0.2 * view.charge, 0, roll), math.sin(t) * 0.22 * amount, lift, clock * (if e.state == "warn" then 14 elseif e.state == "stun" then 0.4 else 2.2))
 	end
 	for id, view in enemies do
 		if view.seen ~= clock then
@@ -503,11 +546,12 @@ function Units.hitEnemy(id: number)
 	end
 end
 
-function Units.killEnemy(id: number, x: number, z: number, boss: boolean, squashed: boolean?, idle: boolean?)
+-- push: how the weapon throws what it kills (sideways spread, up, back)
+function Units.killEnemy(id: number, x: number, z: number, boss: boolean, squashed: boolean?, idle: boolean?, push: Vector3?)
 	local view = enemies[id]
 	if view then
 		enemies[id] = nil
-		fall(view.rig, C(x, 0, -z) * A(0, math.pi, 0), if boss then V(0, 9, -7) elseif idle then V(0, 5, -3) elseif view.rig.kind == "heavy" then V(math.random(-2, 2), 8, -8) elseif squashed then V(math.random(-9, 9), 13, -5) else V(math.random(-5, 5), 12, -17), boss)
+		fall(view.rig, C(x, 0, -z) * A(0, math.pi, 0), if boss then V(0, 9, -7) elseif idle then V(0, 5, -3) elseif view.rig.kind == "heavy" then V(math.random(-2, 2), 8, -8) elseif squashed then V(math.random(-9, 9), 13, -5) else V((math.random() * 2 - 1) * (if push then push.X else 5), if push then push.Y else 12, -(if push then push.Z else 17)), boss)
 	end
 end
 

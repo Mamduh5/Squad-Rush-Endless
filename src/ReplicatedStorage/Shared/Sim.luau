@@ -11,7 +11,7 @@ Sim.__index = Sim
 export type Enemy = {
 	id: number, x: number, z: number, hp: number, max: number, bite: number, role: string, speed: number, drift: number,
 	radius: number, boss: boolean, offset: number, top: number,
-	state: string, clock: number, attacks: number, slams: number, chain: number, lanes: { number }, half: number, tell: number,
+	state: string, clock: number, attacks: number, slams: number, chain: number, lanes: { number }, half: number, tell: number, raged: boolean,
 }
 export type Event = { kind: string, [string]: any }
 
@@ -43,8 +43,23 @@ function Sim.new(setup: any, dt: number?)
 	self.nextRow = 1
 	self.crates = {} :: { any }
 	for i, c in layout.crates do
-		self.crates[i] = { id = i, x = c.x, z = c.z, hp = c.hp, max = c.hp, reward = c.reward, value = c.value, bite = c.bite, state = "up" }
+		-- hit: half width that stops a shot; half: half width that hurts to touch; wall: number of the block wall it belongs to
+		self.crates[i] = {
+			id = i, x = c.x, z = c.z, hp = c.hp, max = c.hp, reward = c.reward, value = c.value, bite = c.bite, state = "up",
+			wall = c.wall, half = if c.wall then c.half else 1.9, hit = if c.wall then c.half else 2.6,
+		}
 	end
+	self.rows = {} :: { any } -- a copy: some gates grow while they are shot at
+	for i, r in layout.rows do
+		local gates = {}
+		for g, gate in r.gates do
+			gates[g] = table.clone(gate)
+			gates[g].charge = 0
+		end
+		self.rows[i] = { z = r.z, gates = gates }
+	end
+	self.nextRoad, self.side = 1, 0
+	self.nextTrain, self.train = 1, nil :: any
 	self.hazards = {} :: { any }
 	for i, h in layout.hazards do
 		self.hazards[i] = { id = i, x = h.x, z = h.z, half = h.half, bite = h.bite, hit = false }
@@ -68,7 +83,7 @@ function Sim.emit(self: any, event: Event)
 end
 
 function Sim.halfWidth(self: any): number
-	return Rules.halfWidth(self.army)
+	return Rules.halfWidth(self.army, self.tank ~= nil)
 end
 
 -- Progress for the bar and for partial rewards. The boss is the last tenth.
@@ -78,7 +93,7 @@ function Sim.progress(self: any): number
 	end
 	local road = 0.9 * math.min(1, self.z / self.layout.length)
 	local boss = self.bossEntity
-	if boss then
+	if boss and self.status ~= "run" then
 		return 0.9 + 0.1 * (1 - math.max(0, boss.hp) / boss.max)
 	end
 	return road
@@ -101,7 +116,7 @@ local function addEnemy(self: any, spec: any, z: number)
 		role = if spec.boss then "boss" else spec.role, speed = role.speed, drift = role.drift,
 		id = spec.id, x = spec.x, z = z, hp = spec.hp, max = spec.hp, bite = spec.bite,
 		radius = spec.radius, boss = spec.boss == true, offset = spec.offset or 0, top = z,
-		state = "walk", clock = 0, attacks = 0, slams = 0, chain = 0, lanes = {}, half = 0, tell = 0, -- only the boss uses these
+		state = "walk", clock = 0, attacks = 0, slams = 0, chain = 0, lanes = {}, half = 0, tell = 0, raged = false, -- only the boss uses these
 	}
 	table.insert(self.enemies, enemy)
 	return enemy
@@ -146,11 +161,35 @@ local function damageCrate(self: any, crate: any, amount: number, x: number)
 		if crate.reward == "army" then
 			self.army = math.min(Rules.MAX_ARMY, self.army + crate.value)
 			self.peak = math.max(self.peak, self.army)
-		else
+		elseif crate.reward == "fire" then
 			self.boost += crate.value
+		elseif crate.reward == "coins" then
+			self.loot = math.min(1, self.loot + crate.value)
 		end
 		self:emit({ kind = "crate", id = crate.id, x = crate.x, z = crate.z, reward = crate.reward, value = crate.value })
 	end
+end
+
+-- Some gates count up while they are shot at. Returns whether the gate stopped the shot.
+local function chargeGate(self: any, row: number, x: number, amount: number): boolean
+	for g, gate in self.rows[row].gates do
+		if gate.grow and math.abs(x - gate.x) <= gate.half then
+			local signed = if gate.op == "-" then -gate.value else gate.value
+			if signed >= gate.grow.max then
+				return false -- full: shots pass again
+			end
+			gate.charge += amount
+			local steps = math.floor(gate.charge / gate.grow.per)
+			if steps > 0 then
+				gate.charge -= steps * gate.grow.per
+				signed = math.min(gate.grow.max, signed + steps * gate.grow.step)
+				gate.op, gate.value = if signed < 0 then "-" else "+", math.abs(signed)
+			end
+			self:emit({ kind = "gateHit", row = row, gate = g, x = x, z = self.rows[row].z, stepped = steps > 0, full = signed >= gate.grow.max })
+			return true
+		end
+	end
+	return false
 end
 
 -- Hits every enemy and crate that touches the circle, each with the full amount.
@@ -172,7 +211,7 @@ local function blast(self: any, x: number, z: number, radius: number, amount: nu
 			if crate.z - 2 > z + radius then
 				break
 			end
-			if crate.state == "up" and math.abs(crate.x - x) <= radius + 1.5 and math.abs(crate.z - z) <= radius + 1.5 then
+			if crate.state == "up" and math.abs(crate.x - x) <= radius + crate.half - 0.4 and math.abs(crate.z - z) <= radius + 1.5 then
 				damageCrate(self, crate, amount * armor, x)
 			end
 		end
@@ -205,6 +244,14 @@ local function moveBullets(self: any, dt: number)
 	local travel = weapon.speed * dt
 	local count = #bullets
 	local kept = 0
+	local row, median = self.rows[self.nextRow], nil
+	for r = self.nextRoad, #self.layout.roads do
+		local road = self.layout.roads[r]
+		if road.kind == "split" then
+			median = road
+			break
+		end
+	end
 	for i = 1, count do
 		local b = bullets[i]
 		local from = b.z
@@ -212,6 +259,15 @@ local function moveBullets(self: any, dt: number)
 		b.x += b.vx * dt
 		b.left -= travel
 		local alive = b.left > 0 and math.abs(b.x) < HALF + 1
+		if alive and median and b.z > median.from and b.z < median.to and math.abs(b.x) < median.half then
+			alive = false -- the divider stops it
+		end
+		if alive and row and from < row.z and b.z >= row.z and chargeGate(self, self.nextRow, b.x, b.damage) then
+			alive = false
+			if weapon.splash > 0 then
+				self:emit({ kind = "blast", x = b.x, z = row.z - 0.5 })
+			end
+		end
 		local again = alive
 		while again do
 			again = false
@@ -229,7 +285,7 @@ local function moveBullets(self: any, dt: number)
 				if crate.z - 2 > to then
 					break
 				end
-				if crate.state == "up" and crate.z + 2 >= from and math.abs(crate.x - x) <= 2.6 and crate.z < bestZ then
+				if crate.state == "up" and crate.z + 2 >= from and math.abs(crate.x - x) <= crate.hit and crate.z < bestZ then
 					best, bestZ, isCrate = crate, crate.z, true
 				end
 			end
@@ -350,6 +406,9 @@ local function moveBoss(self: any, e: Enemy, dt: number)
 		self:emit({ kind = "bossWarn", lanes = e.lanes, half = e.half, time = tell, z = e.z })
 	end
 	if e.state == "walk" then
+		if self.status == "run" then
+			return -- he waits at the end of the road
+		end
 		local stop = self.z + B.stand
 		e.z = math.max(stop, e.z - B.walk * dt)
 		if e.z <= stop then
@@ -359,7 +418,12 @@ local function moveBoss(self: any, e: Enemy, dt: number)
 	elseif e.state == "idle" then
 		e.x += math.clamp(self.x * 0.6 - e.x, -B.drift * dt, B.drift * dt)
 		if e.clock >= B.pause or e.attacks == 0 then
-			local moves = self.layout.boss.moves
+			local plan = self.layout.boss
+			if plan.rage and not e.raged and e.hp < e.max * 0.5 then
+				e.raged = true
+				self:emit({ kind = "bossRage", x = e.x, z = e.z })
+			end
+			local moves = if e.raged then plan.rage else plan.moves
 			local move = if e.attacks >= B.patience then "twin" else moves[e.attacks % #moves + 1]
 			e.chain = if move == "double" then 1 else 0
 			warn(move, math.max(B.quick, (B.tell - 0.06 * e.attacks) * self.layout.boss.pace))
@@ -376,6 +440,17 @@ local function moveBoss(self: any, e: Enemy, dt: number)
 			local more = e.chain > 0 and not caught -- being hit ends the series
 			self:emit({ kind = "bossSlam", lanes = e.lanes, half = e.half, z = e.z, caught = caught, more = more })
 			enter(if caught then "rest" elseif more then "again" else "stun")
+			-- His fists also break whatever lies in the arena.
+			for _, c in self.crates do
+				if c.state == "up" and c.z > self.layout.length then
+					for _, lane in e.lanes do
+						if c.state == "up" and math.abs(c.x - lane) < e.half + c.half * 0.4 then
+							c.state = "crashed"
+							self:emit({ kind = "crateCrash", id = c.id, x = c.x, z = c.z })
+						end
+					end
+				end
+			end
 			if caught then
 				lose(self, e.bite, self.x, self.z + 1, "boss")
 			end
@@ -387,6 +462,28 @@ local function moveBoss(self: any, e: Enemy, dt: number)
 		end
 	elseif e.clock >= (if e.state == "stun" then B.stun else B.rest) then
 		enter("idle")
+	end
+end
+
+-- Keeps a wind-up on the road: off the divider, and on the bridge.
+local function contain(self: any, e: Enemy)
+	for r = self.nextRoad, #self.layout.roads do
+		local road = self.layout.roads[r]
+		if e.z < road.from - 1 then
+			break
+		end
+		if e.z < road.to + 12 then
+			local k = math.clamp((road.to + 12 - e.z) / 12, 0, 1)
+			if road.kind == "split" then
+				local out = (road.half + e.radius) * k
+				if math.abs(e.x) < out then
+					e.x = if e.x < 0 then -out else out
+				end
+			else
+				local edge = HALF + (road.half - HALF) * k - e.radius
+				e.x = math.clamp(e.x, -edge, edge)
+			end
+		end
 	end
 end
 
@@ -403,10 +500,21 @@ local function moveEnemies(self: any, dt: number)
 				moveBoss(self, e, dt)
 			else
 				if ahead < Rules.AGGRO then
-					e.z -= e.speed * dt
+					local before = e.z
+					e.z -= e.speed * (if ahead < Rules.CHARGE then Rules.HURRY else 1) * dt
 					local drift = e.drift * dt
 					local goal = math.clamp(self.x + e.offset * (width + 0.5), -HALF + 1, HALF - 1)
 					e.x += math.clamp(goal - e.x, -drift, drift)
+					contain(self, e)
+					for c = self.firstCrate or 1, #self.crates do
+						local wall = self.crates[c]
+						if wall.z > before then
+							break
+						end
+						if wall.wall and wall.state == "up" and e.z < wall.z + 2 and math.abs(e.x - wall.x) <= wall.half + 0.3 then
+							e.z = math.min(before, wall.z + 2) -- they pile up behind a block wall
+						end
+					end
 				end
 				if ahead < width * 0.7 + 0.8 and ahead > -width and math.abs(e.x - self.x) < width + e.radius * 0.6 then
 					alive = false
@@ -428,10 +536,47 @@ local function moveEnemies(self: any, dt: number)
 	end
 end
 
+-- One train at a time. Whoever stands on its rails is run over: wind-ups pay as if shot.
+local function moveTrain(self: any)
+	local T = Rules.TRAIN
+	local spec = self.layout.trains[self.nextTrain]
+	if not spec then
+		return
+	end
+	local left = spec.z - self.z
+	if left > T.notice then
+		return
+	end
+	local train = self.train
+	if not train then
+		train = { x = spec.x, head = 0, hit = false }
+		self.train = train
+		self:emit({ kind = "train", x = spec.x, half = T.half, z = spec.z, time = left / Rules.ADVANCE })
+	end
+	train.head = spec.z + left * T.speed / Rules.ADVANCE
+	local tail, reach = train.head + T.length, Rules.lead(self.army, self.tank ~= nil)
+	for _, e in self.enemies do
+		if e.hp > 0 and not e.boss and e.z > train.head - 2 and e.z < tail and math.abs(e.x - spec.x) < T.half + e.radius * 0.5 then
+			e.hp = 0
+			self.kills += 1
+			self.loot = math.min(1, self.loot + e.max / self.layout.loot)
+			self:emit({ kind = "kill", id = e.id, x = e.x, z = e.z, boss = false, role = e.role, cause = "train" })
+		end
+	end
+	if not train.hit and train.head < self.z + reach and tail > self.z - reach and math.abs(self.x - spec.x) < T.half + self:halfWidth() * 0.7 then
+		train.hit = true
+		lose(self, spec.bite, spec.x, self.z + 1, "train")
+	end
+	if tail < self.z - 16 then
+		self.train = nil
+		self.nextTrain += 1
+	end
+end
+
 local function crossRoad(self: any)
 	local layout = self.layout
 	-- Each row resolves exactly once, when the player's avatar runs through it.
-	local row = layout.rows[self.nextRow]
+	local row = self.rows[self.nextRow]
 	if row and self.z + Rules.lead(self.army, self.tank ~= nil) >= row.z then
 		local index = self.nextRow
 		self.nextRow += 1
@@ -454,10 +599,15 @@ local function crossRoad(self: any)
 			break
 		end
 		if crate.state == "up" then
-			if math.abs(crate.x - self.x) < width * 0.8 + 1.9 and crate.z > self.z - 1 then
+			if math.abs(crate.x - self.x) < width * (if crate.wall then 0.45 else 0.8) + crate.half and crate.z > self.z - 1 then
 				crate.state = "crashed"
+				for _, other in self.crates do -- a wall hurts once, however much of it is touched
+					if crate.wall and other.wall == crate.wall and other.state == "up" then
+						other.state = "missed"
+					end
+				end
 				self:emit({ kind = "crateCrash", id = crate.id, x = crate.x, z = crate.z })
-				lose(self, crate.bite, crate.x, crate.z, "crate")
+				lose(self, crate.bite, if crate.wall then self.x else crate.x, crate.z, if crate.wall then "wall" else "crate")
 			elseif crate.z < self.z - 6 then
 				crate.state = "missed"
 			end
@@ -475,6 +625,39 @@ local function crossRoad(self: any)
 	end
 end
 
+-- How far left and right the squad can go here.
+function Sim.limits(self: any): (number, number)
+	local R = Rules.ROADS
+	local room = math.min(self:halfWidth() * 0.8, 3.6)
+	local low, high = -HALF + room, HALF - room
+	local road = self.layout.roads[self.nextRoad]
+	if road then
+		local k = math.clamp((self.z - (road.from - R.nose - R.funnel)) / R.funnel, 0, 1)
+		if self.z > road.to + R.tail then
+			self.nextRoad += 1
+			self.side = 0
+		elseif k > 0 then
+			if road.kind == "split" then
+				if self.side == 0 then
+					self.side = if self.x < 0 then -1 else 1
+					self:emit({ kind = "side", side = self.side, road = self.nextRoad })
+				end
+				local inner = (road.half + R.hold) * k
+				if self.side < 0 then
+					high = math.min(high, -inner)
+				else
+					low = math.max(low, inner)
+				end
+			else
+				local edge = math.max(0.4, road.half - room)
+				high += (edge - high) * k
+				low = -high
+			end
+		end
+	end
+	return low, high
+end
+
 -- Advance one step, steering toward goalX.
 function Sim.step(self: any, goalX: number)
 	if self.status == "win" or self.status == "lose" then
@@ -483,24 +666,26 @@ function Sim.step(self: any, goalX: number)
 	local dt, layout = self.dt, self.layout
 	self.time += dt
 
-	local limit = HALF - math.min(self:halfWidth() * 0.8, 3.6)
+	local low, high = self:limits()
 	local reach = Rules.STEER * dt
-	self.x += math.clamp(math.clamp(goalX, -limit, limit) - self.x, -reach, reach)
-	self.x = math.clamp(self.x, -limit, limit)
+	self.x += math.clamp(math.clamp(goalX, low, high) - self.x, -reach, reach)
+	self.x = math.clamp(self.x, low, high)
 
 	if self.status == "run" then
 		self.z += Rules.ADVANCE * dt
+		if not self.bossEntity and self.z >= layout.length - Rules.BOSS.early then
+			self.bossEntity = addEnemy(self, layout.boss, layout.length + Rules.BOSS.wait)
+			self:emit({ kind = "boss" })
+		end
 		if self.z >= layout.length then
 			self.z = layout.length
 			self.status = "boss"
-			self.bossEntity = addEnemy(self, layout.boss, layout.length + 82)
-			self:emit({ kind = "boss" })
 		end
 	else
 		self.bossTime += dt
 		local escort = layout.escorts[self.nextEscort]
 		while escort and self.bossTime >= escort.at do
-			addEnemy(self, escort, layout.length + 84)
+			addEnemy(self, escort, layout.length + (escort.ahead or 76))
 			self.nextEscort += 1
 			escort = layout.escorts[self.nextEscort]
 		end
@@ -525,6 +710,7 @@ function Sim.step(self: any, goalX: number)
 	if self.status == "win" then
 		return
 	end
+	moveTrain(self)
 	moveEnemies(self, dt)
 	if self.army > 0 then
 		crossRoad(self)

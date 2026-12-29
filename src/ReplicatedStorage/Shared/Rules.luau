@@ -8,8 +8,10 @@ Rules.ROAD_HALF = 12
 Rules.ADVANCE = 17 -- studs per second
 Rules.STEER = 46 -- maximum sideways studs per second
 Rules.SIGHT = 125 -- enemies enter the simulation this far ahead
-Rules.AGGRO = 95 -- and start running at this distance
-Rules.MAX_VISIBLE = 45 -- rendered soldiers; the logical army has no such limit
+Rules.AGGRO = 82 -- and start marching at this distance
+Rules.CHARGE = 32 -- from here they break into a run
+Rules.HURRY = 1.5 -- and are this much faster
+Rules.MAX_VISIBLE = 30 -- rendered soldiers; the logical army has no such limit
 Rules.MAX_ENEMIES = 64 -- active enemies
 Rules.MAX_ARMY = 1e15
 Rules.MAX_STAGE = 1e12 -- see GAME.md, "Numerical range"
@@ -22,17 +24,25 @@ Rules.ENEMIES = {
 	heavy = { speed = 5.5, drift = 1.5, radius = 1.9, hp = 5, bite = 3 }, -- slow, soaks up fire
 } :: { [string]: { speed: number, drift: number, radius: number, hp: number, bite: number } }
 
+-- Stretches of road. bridge: narrower for a while. split: a divider in the middle, the squad
+-- commits to the side it is on. funnel: studs over which the road guides the squad there.
+Rules.ROADS = { funnel = 12, nose = 5, tail = 3, hold = 3.4 }
+
+-- A toy train runs along one lane towards the squad and flattens whatever stands there, wind-ups
+-- included. Its place follows from the squad's own progress, so it is the same in every replay.
+Rules.TRAIN = { speed = 66, length = 31, notice = 46, half = 3 } -- notice: studs of road before it meets the squad
+
 -- One support tank. It joins at the same share of every stage's road. Gates never touch it:
 -- a shell's strength follows the stage and the player's weapon damage, not the army.
 Rules.TANK = {
 	name = "Support Tank", blurb = "Joins every stage", detail = "One tank rolls in early in every stage and shells whole packs. Yours forever. Gates never change it.",
 	price = 900, at = 0.22, -- coins; share of the road
-	interval = 1.8, flight = 0.5, range = 74, splash = 6.5, dps = 1, -- like a weapon's dps, for everything in the splash
+	interval = 1.8, flight = 0.5, range = 62, splash = 6.5, dps = 1, -- like a weapon's dps, for everything in the splash
 }
 
 -- The Brute stops at a distance and slams lanes of the road. Dodging one stuns him.
 Rules.BOSS = {
-	walk = 16, stand = 34, drift = 5, -- studs per second, studs, studs per second
+	walk = 16, stand = 33, wait = 40, early = 62, drift = 5, -- wait: how far behind the finish he stands; early: studs before it he shows up
 	pause = 1.1, tell = 1.25, quick = 0.8, -- seconds before a warning; warning length, first and shortest
 	rest = 0.9, stun = 1.8, exposed = 2, -- seconds after a hit; after a dodge; damage taken while stunned
 	patience = 7, -- after this many attacks every one covers two lanes
@@ -54,6 +64,14 @@ Rules.ELITE_ROUTINES = {
 	{ from = 15, moves = { "double", "twin", "wide" }, tip = "He knows every slam. Watch the red!" },
 }
 
+-- Below half his health the Brute switches to one of these, the later ones only in later stages.
+Rules.RAGE = {
+	{ "double", "single" },
+	{ "twin", "double" },
+	{ "wide", "single", "wide" },
+	{ "double", "wide", "twin" },
+}
+
 export type Weapon = {
 	model: string, name: string, blurb: string, detail: string, price: number, order: number,
 	interval: number, barrels: number, pellets: number, spread: number, jitter: number,
@@ -68,27 +86,27 @@ Rules.WEAPONS = {
 	rifle = {
 		model = "Rifle", name = "Rifle", blurb = "Good at everything", detail = "Steady and accurate at every range.", price = 0, order = 1,
 		interval = 0.2, barrels = 5, pellets = 1, spread = 0, jitter = 0, grow = 1, splash = 0,
-		range = 74, speed = 170, dps = 1, pierce = 0, push = 0, armor = 1,
+		range = 56, speed = 150, dps = 1, pierce = 0, push = 0, armor = 1,
 	},
 	shotgun = {
 		model = "Shotgun", name = "Shotgun", blurb = "Breaks crowds", detail = "Wide blasts go through two enemies and knock them back. Short range.", price = 300, order = 2,
 		interval = 0.5, barrels = 4, pellets = 5, spread = 20, jitter = 0, grow = 1, splash = 0,
-		range = 47, speed = 150, dps = 1.75, pierce = 1, push = 0.6, armor = 0.9,
+		range = 38, speed = 125, dps = 1.75, pierce = 1, push = 0.6, armor = 0.9,
 	},
 	machinegun = {
 		model = "MachineGun", name = "Machine Gun", blurb = "Shreds armor", detail = "Never stops firing. +40% damage to crates, Heavies and the Brute.", price = 1000, order = 3,
 		interval = 1 / 12, barrels = 4, pellets = 1, spread = 0, jitter = 4, grow = 1, splash = 0,
-		range = 60, speed = 160, dps = 1.42, pierce = 0, push = 0, armor = 1.4,
+		range = 50, speed = 140, dps = 1.42, pierce = 0, push = 0, armor = 1.4,
 	},
 	sniper = {
 		model = "Sniper", name = "Sniper", blurb = "Hits a whole line", detail = "Longest range. Each shot goes through five enemies in a row. Slow.", price = 2200, order = 4,
 		interval = 0.9, barrels = 4, pellets = 1, spread = 0, jitter = 0, grow = 0.75, splash = 0,
-		range = 98, speed = 330, dps = 1.35, pierce = 4, push = 0, armor = 1.2,
+		range = 84, speed = 300, dps = 1.35, pierce = 4, push = 0, armor = 1.2,
 	},
 	rocket = {
 		model = "Rocket", name = "Rocket Launcher", blurb = "Blows up packs", detail = "Every rocket hits all enemies around it. Very slow, weak against one target.", price = 3600, order = 5,
 		interval = 1, barrels = 3, pellets = 1, spread = 0, jitter = 0, grow = 0.5, splash = 5.4,
-		range = 68, speed = 115, dps = 2.3, pierce = 0, push = 0, armor = 1,
+		range = 56, speed = 88, dps = 2.3, pierce = 0, push = 0, armor = 1,
 	},
 } :: { [string]: Weapon }
 
@@ -133,19 +151,67 @@ end
 
 -- Bigger squads fire wider volleys. The damage of a volley does not depend on this.
 function Rules.barrels(weapon: Weapon, army: number): number
-	return math.min(army, weapon.barrels + math.floor(math.min(army, Rules.MAX_VISIBLE) / 11 * weapon.grow))
+	return math.min(army, weapon.barrels + math.floor(math.min(army, 45) / 11 * weapon.grow))
 end
 
--- How far ahead of the squad's centre the player's avatar runs. Gates count for the avatar, so
--- the client must draw it exactly here. room: what the tank takes up, in soldiers.
-Rules.TANK_ROOM = 24
+-- The squad marches in ranks. The client draws exactly this, so what is seen is what collides.
+-- The tank drives in the front of the block with a file of soldiers on each side of it.
+Rules.FILE, Rules.RANK = 1.75, 2 -- studs between neighbours and between ranks
+Rules.TANK_RANKS, Rules.TANK_FILE = 3, 3.75 -- ranks beside the tank; how far out its guards walk
+function Rules.files(army: number): number
+	return if army <= 2 then army elseif army <= 6 then 3 elseif army <= 12 then 4 elseif army <= 20 then 5 else 6
+end
+
+local function block(army: number, tank: boolean): (number, number)
+	local drawn = math.min(army, Rules.MAX_VISIBLE)
+	local rest = if tank then math.max(0, drawn - Rules.TANK_RANKS * 2) else drawn
+	local files = if tank then math.max(4, Rules.files(drawn)) else Rules.files(drawn)
+	return files, math.ceil(rest / files) + (if tank then Rules.TANK_RANKS else 0)
+end
+
+-- Place of soldier i: sideways, and back from the squad's centre.
+function Rules.slot(i: number, army: number, tank: boolean): (number, number)
+	local files, ranks = block(army, tank)
+	local front = -(ranks - 1) / 2 * Rules.RANK
+	if tank then
+		if i <= Rules.TANK_RANKS * 2 then
+			return (if i % 2 == 1 then -1 else 1) * Rules.TANK_FILE, front + math.floor((i - 1) / 2) * Rules.RANK
+		end
+		i -= Rules.TANK_RANKS * 2
+		front += Rules.TANK_RANKS * Rules.RANK
+	end
+	local rank = math.floor((i - 1) / files)
+	local rest = math.min(army, Rules.MAX_VISIBLE) - (if tank then Rules.TANK_RANKS * 2 else 0)
+	local here = math.min(files, rest - rank * files) -- the last rank stands in the middle
+	return ((i - 1) % files - (here - 1) / 2) * Rules.FILE, front + rank * Rules.RANK
+end
+
+-- Where the tank's middle is, back from the squad's centre.
+function Rules.tankSlot(army: number): number
+	local _, ranks = block(army, true)
+	return (-(ranks - 1) / 2 + (Rules.TANK_RANKS - 1) / 2) * Rules.RANK
+end
+
+-- How far ahead of the squad's centre the player's avatar runs. Gates count for the avatar.
 function Rules.lead(army: number, tank: boolean): number
-	return math.sqrt(math.min(army, Rules.MAX_VISIBLE) + (if tank then Rules.TANK_ROOM else 0)) * 0.72 + 1.1
+	local _, ranks = block(army, tank)
+	return (ranks - 1) / 2 * Rules.RANK + (if tank then 3.4 else 2.3)
 end
 
--- Half of the formation's width, from the number of soldiers actually drawn.
-function Rules.halfWidth(army: number): number
-	return 0.55 + 0.6 * math.sqrt(math.min(army, Rules.MAX_VISIBLE))
+-- Half of the formation's width, from the soldiers actually drawn.
+function Rules.halfWidth(army: number, tank: boolean?): number
+	local half = (Rules.files(math.min(army, Rules.MAX_VISIBLE)) - 1) / 2 * Rules.FILE + 0.6
+	return if tank then math.max(half, Rules.TANK_FILE + 0.6) else half
+end
+
+-- Armies beyond the drawn ones carry standards: one more each time the army doubles.
+function Rules.standards(army: number): number
+	local count = 0
+	while army > Rules.MAX_VISIBLE and count < 60 do
+		army /= 2
+		count += 1
+	end
+	return count
 end
 
 -------------------------------------------------------------------- progression

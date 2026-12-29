@@ -14,33 +14,53 @@ Effects.shake = 0
 local TRACERS = 110
 local tracers: { BasePart }, frames: { CFrame } = {}, {}
 local shown = 0
-local STYLE = {
-	rifle = { V(0.3, 0.3, 3.4), rgb(255, 150, 40) },
-	shotgun = { V(0.5, 0.5, 0.9), rgb(255, 84, 70) },
-	machinegun = { V(0.24, 0.24, 2.4), rgb(255, 224, 70) },
-	sniper = { V(0.2, 0.2, 13), rgb(110, 236, 255) },
-	rocket = { V(0.62, 0.62, 1.7), rgb(255, 96, 40), true }, -- true: leaves smoke
+-- size and colour of a shot; muzzle: size and colour of the flash; hit: sparks per hit, their speed;
+-- throw: how a kill is flung (sideways, up, back).
+local STYLE: { [string]: any } = {
+	rifle = { size = V(0.34, 0.34, 3.2), color = rgb(255, 158, 40), flash = 2, tint = rgb(255, 196, 80), hits = 3, speed = 16, throw = V(4, 11, 13) },
+	shotgun = { size = V(0.55, 0.55, 0.8), color = rgb(255, 92, 60), flash = 4.2, tint = rgb(255, 140, 60), hits = 4, speed = 24, throw = V(9, 15, 27) },
+	machinegun = { size = V(0.28, 0.28, 2.2), color = rgb(255, 232, 80), flash = 1.7, tint = rgb(255, 240, 150), hits = 2, speed = 13, throw = V(3, 8, 9), shells = true },
+	sniper = { size = V(0.26, 0.26, 17), color = rgb(96, 236, 255), flash = 3.4, tint = rgb(150, 240, 255), hits = 9, speed = 30, throw = V(2, 9, 34) },
+	rocket = { size = V(0.8, 0.8, 1.9), color = rgb(240, 74, 48), flash = 3, tint = rgb(255, 170, 90), hits = 0, speed = 10, throw = V(13, 24, 9), smoke = true },
 }
-local smoking, sinceSmoke = false, 0
+local style = STYLE.rifle
+local sinceSmoke, sinceShell = 0, 0
+local power = 1
 
 function Effects.setWeapon(name: string)
-	for _, t in tracers do
-		t.Size, t.Color = STYLE[name][1], STYLE[name][2]
-	end
-	smoking = STYLE[name][3] == true
+	style = STYLE[name]
+	power = 1
+	Effects.dress()
 end
 
-function Effects.drawBullets(bullets: { any }, back: number, sway: number)
-	local n = math.min(#bullets, TRACERS)
-	local puffs = smoking and os.clock() - sinceSmoke > 0.028
+-- Power crates make every shot of the stage visibly fatter and brighter.
+function Effects.setPower(boost: number)
+	power = math.min(1.9, boost)
+	Effects.dress()
+end
+
+function Effects.throw(): Vector3
+	return style.throw
+end
+
+-- front: how far before the squad's centre the first rank stands. Shots appear there.
+function Effects.drawBullets(bullets: { any }, back: number, sway: number, front: number)
+	local puffs = style.smoke and os.clock() - sinceSmoke > 0.022
 	if puffs then
 		sinceSmoke = os.clock()
 	end
-	for i = 1, n do
-		local b = bullets[i]
-		frames[i] = CFrame.lookAlong(V(b.x - b.vx * sway, 1.65, -(b.z - back)), V(b.vx, 0, -150))
+	local n = 0
+	for _, b in bullets do
+		if b.z - back < front then
+			continue
+		end
+		n += 1
+		frames[n] = CFrame.lookAlong(V(b.x - b.vx * sway, 1.75, -(b.z - back)), V(b.vx, 0, -150))
 		if puffs then
-			Effects.smoke(frames[i].Position)
+			Effects.smoke(frames[n].Position)
+		end
+		if n >= TRACERS then
+			break
 		end
 	end
 	for i = n + 1, shown do
@@ -90,7 +110,7 @@ end
 
 -- Defeated wind-ups burst into red plastic and brass springs, never into anything alive.
 local SPRINGS = ColorSequence.new({ ColorSequenceKeypoint.new(0, rgb(255, 84, 66)), ColorSequenceKeypoint.new(0.5, rgb(255, 204, 64)), ColorSequenceKeypoint.new(1, rgb(200, 206, 220)) })
-local trail: Emitter, muzzle: Emitter, spark: Emitter, puff: Emitter, goo: Emitter, chips: Emitter, stars: Emitter, blast: Emitter, rubble: Emitter
+local brass: Emitter, trail: Emitter, muzzle: Emitter, spark: Emitter, puff: Emitter, goo: Emitter, chips: Emitter, stars: Emitter, blast: Emitter, rubble: Emitter
 
 ------------------------------------------------------------ floating numbers
 local labels: { any } = {}
@@ -266,7 +286,7 @@ function Effects.init()
 		local t = Instance.new("Part")
 		t.Anchored, t.CanCollide, t.CanQuery, t.CanTouch, t.CastShadow = true, false, false, false, false
 		t.Material = Enum.Material.Neon
-		t.Size, t.Color, t.CFrame = STYLE.rifle[1], STYLE.rifle[2], HIDDEN
+		t.Size, t.Color, t.CFrame = STYLE.rifle.size, STYLE.rifle.color, HIDDEN
 		t.Parent = folder
 		tracers[i] = t
 	end
@@ -275,6 +295,11 @@ function Effects.init()
 	trail = makeEmitter(12, {
 		Texture = smoke, Color = ColorSequence.new(rgb(255, 214, 150), rgb(240, 240, 236)), Size = sequence(0.7, 1.7), Transparency = sequence(0.25, 1),
 		Lifetime = NumberRange.new(0.28, 0.42), Speed = NumberRange.new(0, 1), SpreadAngle = Vector2.new(180, 180), Rotation = NumberRange.new(0, 360),
+	})
+	brass = makeEmitter(4, {
+		Texture = square, Color = ColorSequence.new(rgb(255, 214, 90), rgb(214, 150, 50)), Size = sequence(0.3, 0.26, 0),
+		Lifetime = NumberRange.new(0.35, 0.5), Speed = NumberRange.new(9, 14), SpreadAngle = Vector2.new(35, 35), Acceleration = V(0, -46, 0),
+		Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-600, 600),
 	})
 	muzzle = makeEmitter(10, {
 		Texture = star, Color = ColorSequence.new(rgb(255, 240, 170), rgb(255, 170, 60)), LightEmission = 1, Size = sequence(1.7, 0.2),
@@ -311,6 +336,7 @@ function Effects.init()
 		Texture = fire, Color = ColorSequence.new(rgb(255, 230, 140), rgb(255, 110, 40)), LightEmission = 0.8, Size = sequence(2.5, 6.5), Transparency = sequence(0, 0.2, 1),
 		Lifetime = NumberRange.new(0.25, 0.5), Speed = NumberRange.new(5, 14), SpreadAngle = Vector2.new(180, 180), Rotation = NumberRange.new(0, 360),
 	})
+	Effects.dress()
 	makeLabels()
 	makeDanger()
 	for i = 1, 8 do
@@ -328,14 +354,36 @@ function Effects.init()
 	folder.Parent = workspace
 end
 
+-- Gives the pooled shots, flashes and sparks the look of the weapon in use.
+function Effects.dress()
+	local fat = 1 + (power - 1) * 0.8
+	for _, t in tracers do
+		t.Size, t.Color = V(style.size.X * fat, style.size.Y * fat, style.size.Z), style.color:Lerp(rgb(255, 255, 255), (power - 1) * 0.45)
+	end
+	for _, e in muzzle.emitters do
+		e.Size, e.Color = sequence(style.flash * fat, 0.2), ColorSequence.new(rgb(255, 250, 220), style.tint)
+	end
+	for _, e in spark.emitters do
+		e.Speed, e.Color = NumberRange.new(style.speed * 0.5, style.speed), ColorSequence.new(rgb(255, 252, 226), style.color)
+	end
+end
+
 function Effects.muzzle(positions: { Vector3 })
 	for _, p in positions do
 		emit(muzzle, p, 1)
 	end
+	if style.shells and positions[1] and os.clock() - sinceShell > 0.07 then
+		sinceShell = os.clock()
+		emit(brass, positions[1] + V(0.4, 0.3, 1), 1)
+	end
 end
 
+-- amount: 1 is an ordinary hit of the current weapon
 function Effects.spark(p: Vector3, amount: number?)
-	emit(spark, p, amount or 3)
+	local count = math.ceil(style.hits * (amount or 1))
+	if count > 0 then
+		emit(spark, p, count)
+	end
 end
 
 function Effects.smoke(p: Vector3)
@@ -369,8 +417,16 @@ local function drawRings(dt: number)
 	end
 end
 
+-- A flat ring on the ground: something heavy happened here.
+function Effects.ring(p: Vector3, radius: number, color: Color3)
+	local r = rings[nextRing]
+	nextRing = nextRing % #rings + 1
+	r.at, r.radius, r.time = p, radius, 0
+	r.part.Color = color
+end
+
 function Effects.kill(p: Vector3, big: boolean?)
-	emit(goo, p, if big then 60 else 9)
+	emit(goo, p, if big then 60 else 11)
 	emit(puff, p, if big then 14 else 2)
 	if big then
 		emit(blast, p, 16)
@@ -394,11 +450,12 @@ local shell: any = nil
 function Effects.shell(from: Vector3, to: Vector3, seconds: number)
 	if not shell then
 		shell = { part = flat(rgb(255, 142, 40), Enum.Material.SmoothPlastic) }
-		shell.part.Shape, shell.part.Size = Enum.PartType.Ball, V(1.5, 1.5, 1.5)
+		shell.part.Shape, shell.part.Size = Enum.PartType.Ball, V(1.9, 1.9, 1.9)
 	end
 	shell.from, shell.to, shell.time, shell.seconds = from, to, 0, seconds
-	emit(muzzle, from, 4)
-	emit(puff, from, 5)
+	emit(blast, from, 5)
+	emit(puff, from, 9)
+	Effects.ring(V(from.X, 0, from.Z + 3), 5, rgb(255, 236, 200))
 end
 local function drawShell(dt: number)
 	if shell and shell.time < 1 then

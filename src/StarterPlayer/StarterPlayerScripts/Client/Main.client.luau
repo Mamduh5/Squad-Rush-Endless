@@ -97,8 +97,10 @@ local confirm = action("Confirm", Enum.InputActionType.Bool, {
 })
 inputs.Parent = ReplicatedStorage
 
-local FOLLOW = 0.42 -- how much of the squad's sideways movement the camera follows
-local CAMERA, AIM = V(0, 17.5, 17.5), V(0, 0, -25)
+local FOLLOW = 0.5 -- how much of the squad's sideways movement the camera follows
+-- Low behind the squad: the soldiers' backs and their fire in front, the road ahead above them.
+local CAMERA, AIM, VIEW = V(0, 14, 19), V(0, 1, -24), 58
+local depth = 0 -- a deep formation moves the camera back a little
 local holding = false
 
 local function tall(): boolean
@@ -107,8 +109,8 @@ end
 
 -- Road width, in studs, covered by the full screen at the squad.
 local function screenWidth(): number
-	local depth = (CAMERA - V(0, 1, 0)):Dot((CAMERA - AIM).Unit)
-	return 2 * depth * math.tan(math.rad(camera.FieldOfView) / 2) * camera.ViewportSize.X / math.max(1, camera.ViewportSize.Y)
+	local far = (CAMERA - V(0, 1, 0)):Dot((CAMERA - AIM).Unit)
+	return 2 * far * math.tan(math.rad(camera.FieldOfView) / 2) * camera.ViewportSize.X / math.max(1, camera.ViewportSize.Y)
 end
 
 UserInputService.InputChanged:Connect(function(input)
@@ -145,6 +147,16 @@ local function at(x: number, y: number, z: number): Vector3
 end
 
 local tankAim, aimed = 0, -9 -- where the tank last fired
+local streak, streakAt = 0, -9 -- kills in quick succession
+local function countKill(x: number, z: number)
+	streak = if clock - streakAt < 0.5 then streak + 1 else 1
+	streakAt = clock
+	if streak >= 8 and streak % 8 == 0 then
+		Effects.text(`×{streak}!`, rgb(255, 224, 92), at(x, 5.5, z), 1 + math.min(0.8, streak / 40))
+		Effects.bump(0.25)
+		Audio.play("streak", 0.15, 1 + math.min(0.6, streak / 60))
+	end
+end
 local function handle(e: any, root: CFrame)
 	local kind = e.kind
 	if kind == "shoot" then
@@ -153,13 +165,14 @@ local function handle(e: any, root: CFrame)
 		Audio.play(run.weapon, 0.02)
 	elseif kind == "hit" then
 		Units.hitEnemy(e.id)
-		Effects.spark(at(e.x, if e.boss then 3 + math.random() * 3 elseif e.role == "heavy" then 1.5 + math.random() * 2 else 1.9, e.z), if e.boss then 4 else 3)
+		Effects.spark(at(e.x, if e.boss then 3 + math.random() * 3 elseif e.role == "heavy" then 1.5 + math.random() * 2 else 1.9, e.z), if e.boss then 1.5 else 1)
 		Audio.play("hit", 0.045)
 	elseif kind == "kill" then
-		Units.killEnemy(e.id, e.x, e.z, e.boss, false, e.idle)
+		Units.killEnemy(e.id, e.x, e.z, e.boss, false, e.idle, if e.cause == "train" then V(16, 26, -6) else Effects.throw())
 		Effects.kill(at(e.x, if e.boss then 5 else 1.8, e.z), e.boss)
 		if not e.idle then
-			Audio.play(if e.boss then "bossDown" else "kill", 0.05, if e.role == "runner" then 1.35 else nil)
+			countKill(e.x, e.z)
+			Audio.play(if e.boss then "bossDown" else "kill", 0.05, (if e.role == "runner" then 1.35 else 1) * (1 + math.min(streak, 16) * 0.02))
 		end
 		if e.role == "heavy" and not e.idle then -- a money box: it pays out when it breaks
 			Audio.play("heavyDown")
@@ -183,18 +196,20 @@ local function handle(e: any, root: CFrame)
 	elseif kind == "tank" then
 		Units.setTank(true)
 		Effects.join(at(sim.x, 2, sim.z), 40)
+		Effects.bump(0.6)
 		Hud.tank("here")
-		Hud.shout('TANK JOINED!\n<font size="28" color="#FFFFFF">It shells whole packs until the stage ends</font>', rgb(140, 230, 110), 1.8)
+		Hud.shout('TANK JOINED!\n<font size="20" color="#FFFFFF">It shells whole packs until the stage ends</font>', rgb(140, 230, 110), 1.6)
 		Audio.play("arrive")
 		Audio.play("engine")
 	elseif kind == "tankFire" then
 		Units.fireTank()
 		tankAim, aimed = math.atan2(sim.x - e.x, math.max(8, e.z - sim.z)), clock
 		Effects.shell(Units.tankMuzzle(root), at(e.x, 1, e.z), Rules.TANK.flight)
+		Effects.bump(0.35)
 		Audio.play("tank")
 	elseif kind == "tankHit" then
 		Effects.blast(at(e.x, 0.8, e.z), Rules.TANK.splash, true)
-		Effects.bump(0.45)
+		Effects.bump(0.6)
 		Audio.play("shellHit")
 	elseif kind == "crash" then
 		Units.killEnemy(e.id, e.x, e.z, false, true)
@@ -202,49 +217,75 @@ local function handle(e: any, root: CFrame)
 	elseif kind == "loss" then
 		if e.count > 0 then
 			Units.casualties(e.count, sim.army, e.x - sim.x, root)
-			Effects.text("−" .. Rules.format(e.count), Color3.fromRGB(255, 96, 88), at(e.x, 5, e.z + 1), 0.8)
-			Effects.bump(if e.cause == "boss" then 1.2 else 0.4)
+			Effects.text("−" .. Rules.format(e.count), rgb(255, 96, 88), at(e.x, 5, e.z + 1), 0.8 + math.min(0.6, e.count / math.max(1, sim.army + e.count) * 3))
+			Effects.bump(if e.cause == "boss" or e.cause == "train" then 1.2 elseif e.cause == "wall" then 0.7 else 0.4)
 			Audio.play("loss", 0.07)
 		end
 	elseif kind == "gate" then
 		Props.gateTaken(e.row, e.gate)
 		local good = e.after >= e.before
-		Units.setCount(sim.army)
-		Effects.text(Rules.gateText(e.op, e.value), if good then Color3.fromRGB(120, 220, 255) else Color3.fromRGB(255, 96, 88), at(sim.x, 7, sim.z + 2), 1.5)
+		Effects.text(Rules.gateText(e.op, e.value), if good then rgb(120, 220, 255) else rgb(255, 96, 88), at(sim.x, 7, sim.z + 2), 1.5)
 		if good then
+			Units.setCount(sim.army)
+			Units.rally()
 			Effects.join(at(sim.x, 2, sim.z))
-		end
-		Audio.play(if good then "gateGood" else "gateBad")
-		if not good then
+			Audio.play("gateGood")
+		else
+			-- First the fallen, so they are seen falling; only then do others step in.
 			Units.casualties(math.max(1, e.before - e.after), sim.army, 0, root)
+			Audio.play("gateBad")
+		end
+	elseif kind == "gateHit" then
+		Props.gateHit(e.row, e.gate, sim.rows[e.row].gates[e.gate].op, sim.rows[e.row].gates[e.gate].value, e.stepped, e.full)
+		Effects.spark(at(e.x, 2.2, e.z - 0.3), 1)
+		if e.stepped then
+			local grow = sim.rows[e.row].gates[e.gate]
+			Audio.play("gateTick", 0.05, 0.8 + 0.7 * math.clamp((if grow.op == "-" then -grow.value else grow.value) / math.max(1, grow.grow.max), 0, 1))
 		end
 	elseif kind == "crateHit" then
 		local c = sim.crates[e.id]
 		Props.crateHit(e.id, c.hp / c.max)
-		Effects.spark(at(e.x, 2, e.z), 3)
+		Effects.spark(at(e.x, 2, e.z), 1)
 		Audio.play("crateHit", 0.06)
 	elseif kind == "crate" then
 		Props.remove("crates", e.id)
 		Effects.crate(at(e.x, 2, e.z))
-		if e.reward == "army" then
-			Units.setCount(sim.army)
-			Effects.text("+" .. Rules.format(e.value), Color3.fromRGB(124, 240, 142), at(e.x, 5, e.z), 1.3)
+		if e.reward == "none" then
+			Audio.play("wall")
+			Effects.crash(at(e.x - 2, 2, e.z))
+			Effects.crash(at(e.x + 2, 2, e.z))
 		else
-			Effects.text(`POWER +{math.floor(e.value * 100 + 0.5)}%`, Color3.fromRGB(255, 190, 80), at(e.x, 5, e.z), 1.3)
+			local color = if e.reward == "army" then rgb(124, 240, 142) elseif e.reward == "coins" then rgb(255, 224, 92) else rgb(255, 190, 80)
+			Effects.text(Props.prize(run.stage, e.reward, e.value), color, at(e.x, 5, e.z), 1.3)
+			Audio.play("gateGood")
+			if e.reward == "army" then
+				Units.setCount(sim.army)
+				Units.rally()
+			elseif e.reward == "fire" then
+				Effects.setPower(sim.boost)
+			else
+				for _ = 1, 8 do
+					Effects.coin(at(e.x + math.random(-2, 2), 2.5, e.z))
+				end
+			end
 		end
-		Effects.bump(0.3)
+		Effects.bump(0.35)
 		Audio.play("crate")
-		Audio.play("gateGood")
 	elseif kind == "crateCrash" then
 		Props.remove("crates", e.id)
 		Effects.crash(at(e.x, 2, e.z))
-		Audio.play("crate")
+		Audio.play("wall")
 	elseif kind == "hazard" then
 		Effects.crash(at(e.x, 1.5, e.z))
 		Audio.play("crate")
 	elseif kind == "boss" then
 		Audio.play("roar")
 		Effects.bump(0.7)
+	elseif kind == "bossRage" then
+		Hud.shout("HE'S ANGRY!", rgb(255, 120, 60), 1)
+		Effects.ring(at(e.x, 0, e.z), 9, rgb(255, 92, 60))
+		Effects.bump(0.8)
+		Audio.play("roar", 0.1, 1.2)
 	elseif kind == "bossWarn" then
 		Effects.warn(e.lanes, e.half, e.time, e.z, sim.z)
 		Audio.play("warn")
@@ -264,7 +305,7 @@ local function handle(e: any, root: CFrame)
 		elseif e.more then
 			Hud.shout("AGAIN!", rgb(255, 170, 60), 0.6)
 		else
-			Hud.shout('DODGED!\n<font size="30" color="#FFFFFF">Brute stunned: double damage</font>', rgb(255, 214, 70), 1.3)
+			Hud.shout('DODGED!\n<font size="21" color="#FFFFFF">Brute stunned: double damage</font>', rgb(255, 214, 70), 1.3)
 			Audio.play("gateGood")
 		end
 	elseif kind == "win" then
@@ -390,13 +431,14 @@ local function begin()
 		sim.events = {}
 		queued, spare, over = 0, 0, 0
 		goal, lean, lastX, holding = 0, 0, 0, false
-		World.start(run.stage)
+		World.start(run.stage, layout)
 		Props.start(layout)
 		Units.elite = layout.elite == true
 		Units.setWeapon(run.weapon)
 		tankAim, aimed = 0, -9
 		Units.setCount(run.army, true)
 		Effects.setWeapon(run.weapon)
+		streak, depth = 0, 0
 		Menus.show(false, false)
 		playerList(false)
 		Hud.showPlay(run, layout, Rules.boost(profile.boosts, "coins"))
@@ -582,11 +624,35 @@ local function leaderZ(): number
 	return Rules.lead(n, false) + (Rules.lead(n, true) - Rules.lead(n, false)) * Units.escort
 end
 
-local function drawCamera(x: number, z: number)
-	local shake = Effects.shake ^ 2 * 0.7
+local function drawCamera(x: number, z: number, dt: number)
+	depth += (math.max(0, leaderZ() - 6) - depth) * (1 - math.exp(-3 * dt))
+	local shake = Effects.shake ^ 2 * 0.5
 	local jolt = V(math.noise(clock * 22, 1) * shake, math.noise(clock * 22, 9) * shake, 0)
-	local eye = V(x * FOLLOW, 0, -z) + CAMERA + jolt
-	camera.CFrame = CFrame.lookAt(eye, V(x * FOLLOW, 0, -z) + AIM + jolt)
+	local base = V(x * FOLLOW, 0, -z) + jolt
+	camera.CFrame = CFrame.lookAt(base + CAMERA + V(0, depth * 0.35, depth * 0.7), base + AIM)
+end
+
+-- Slides the drawn block sideways where it would stand over the edge of the road.
+local shove = 0
+local function hold(x: number, z: number, dt: number): number
+	local low, high = -Rules.ROAD_HALF, Rules.ROAD_HALF
+	local lead = Rules.lead(sim.army, sim.tank ~= nil)
+	for i = sim.nextRoad, #sim.layout.roads do
+		local road = sim.layout.roads[i]
+		if z + lead > road.from - 6 and z - lead < road.to then
+			if road.kind == "bridge" then
+				low, high = -road.half, road.half
+			elseif x < 0 then
+				high = -road.half
+			else
+				low = road.half
+			end
+		end
+	end
+	local half = Rules.halfWidth(#Units.squad, sim.tank ~= nil)
+	local want = math.max(0, low + half - x) - math.max(0, x + half - high)
+	shove += (want - shove) * (1 - math.exp(-14 * dt))
+	return shove
 end
 
 local angle = 0
@@ -656,27 +722,28 @@ local function drawStage(dt: number)
 	local speed = (x - lastX) / math.max(dt, 1e-3)
 	lastX = x
 	lean += (math.clamp(speed * 0.008, -0.24, 0.24) - lean) * (1 - math.exp(-16 * dt))
-	local root = C(x, 0, -z)
+	local root = C(x + hold(x, z, dt), 0, -z)
 	local stance = if sim.status == "run" and mode == "play" then "run" elseif sim.status == "win" then "cheer" else "aim"
 	debug.profilebegin("SR units")
 	Units.drawSquad(root, slow, lean, stance, clock)
 	local lost = sim.status == "lose"
-	Leader.draw(root * C(0, 0, -leaderZ()) * CFrame.Angles(0, 0, -lean), if lost then "down" else stance, if lost then over else 0)
+	Leader.draw(C(x, 0, -z) * C(0, 0, -leaderZ()) * CFrame.Angles(0, 0, -lean), if lost then "down" else stance, if lost then over else 0)
 	Units.drawTank(root, slow, sim.status == "run" and mode == "play", clock, if clock - aimed < 1.4 then tankAim else 0)
 	Units.drawEnemies(sim.enemies, 1 - late / TICK, slow, clock, sim.z)
 	Units.drawFalling(slow)
 	debug.profileend()
 	debug.profilebegin("SR effects")
-	Effects.drawBullets(if mode == "play" then sim.bullets else {}, sim.weapon.speed * late, late)
+	Effects.drawBullets(if mode == "play" then sim.bullets else {}, sim.weapon.speed * late, late, sim.z + math.max(1.5, leaderZ() - 1.2))
 	Effects.update(slow, V(x, 0, -z))
 	debug.profileend()
 	debug.profilebegin("SR props")
 	Props.update(z, dt, x)
 	World.update(z)
 	debug.profileend()
-	drawCamera(x, z)
+	drawCamera(x, z, dt)
 	debug.profilebegin("SR hud")
-	Hud.update(sim, V(x, 5.1, -z - leaderZ()))
+	-- The number of soldiers trails the last rank, where it hides neither gates nor enemies.
+	Hud.update(sim, V(x + shove, 0.2, -z + Rules.lead(#Units.squad, sim.tank ~= nil) - 1.7))
 	debug.profileend()
 	if mode == "over" and over > (if sim.status == "win" then 1.7 else 1.3) then
 		Hud.hideCount()
@@ -699,7 +766,7 @@ local function frame(dt: number)
 		debug.profileend()
 	elseif mode ~= "loading" then
 		camera.CameraType = Enum.CameraType.Scriptable
-		camera.FieldOfView = 60
+		camera.FieldOfView = VIEW
 		if mode == "result" then
 			drawResult(dt)
 			Effects.update(dt, Vector3.zero)
@@ -737,7 +804,9 @@ local function fit()
 	-- Upright phones get a narrower layout, so everything on it is larger.
 	local upright = tall()
 	scale.Scale = if upright then math.clamp(math.min(v.X / 540, v.Y / 860), 0.45, 1.7) else math.clamp(math.min(v.X / 1000, v.Y / 490), 0.45, 1.25)
-	CAMERA = if upright then V(0, 20.5, 19) else V(0, 17.5, 17.5)
+	CAMERA = if upright then V(0, 19, 21) else V(0, 14, 19)
+	AIM = if upright then V(0, 1, -20) else V(0, 1, -24)
+	VIEW = if upright then 66 else 58
 	Hud.fit(upright)
 	Menus.fit(upright)
 end
