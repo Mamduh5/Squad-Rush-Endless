@@ -1,7 +1,7 @@
 {
   "Workspace": { "StreamingEnabled": ["bool", false], "FallenPartsDestroyHeight": ["float", -500] },
   "StarterGui": { "ScreenOrientation": ["token", "Sensor", 4] },
-  "Players": { "CharacterAutoLoads": ["bool", false] },
+  "Players": { "CharacterAutoLoads": ["bool", true], "RespawnTime": ["float", 1] },
   "Lighting": {
     "Ambient": ["Color3", [0.42, 0.42, 0.5]], "OutdoorAmbient": ["Color3", [0.5, 0.5, 0.56]],
     "Brightness": ["float", 2.6], "ClockTime": ["float", 15.2], "GeographicLatitude": ["float", 30],

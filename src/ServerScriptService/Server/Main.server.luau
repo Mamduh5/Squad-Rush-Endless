@@ -1,9 +1,15 @@
 --!strict
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage.Shared
+local Board = require(script.Parent.Board)
+local Places = require(Shared.Places)
 local Profiles = require(script.Parent.Profiles)
+local Purchases = require(script.Parent.Purchases)
+local Rules = require(Shared.Rules)
 local Session = require(script.Parent.Session)
-local Stage = require(ReplicatedStorage.Shared.Stage)
+local Stage = require(Shared.Stage)
 
 local remotes = Instance.new("Folder")
 remotes.Name = "Remotes"
@@ -13,13 +19,74 @@ local steer = Instance.new("RemoteEvent")
 steer.Name, steer.Parent = "Steer", remotes
 local result = Instance.new("RemoteEvent")
 result.Name, result.Parent = "Result", remotes
+local update = Instance.new("RemoteEvent") -- a profile changed without the client asking
+update.Name, update.Parent = "Update", remotes
 remotes.Parent = ReplicatedStorage
 
 local profiles = Profiles.new(Profiles.defaultBackend())
+local board = Board.new()
 local sessions: { [Player]: any } = {}
 local budgets: { [Player]: { left: number, at: number } } = {}
 
+------------------------------------------------------------------------ avatars
+-- What everyone may see about a player: progress and gear, never currency.
+local function publish(player: Player)
+	local session = sessions[player]
+	if not session then
+		return
+	end
+	local p = session.entry.profile
+	player:SetAttribute("Best", p.best)
+	player:SetAttribute("Weapon", p.weapon)
+	player:SetAttribute("Army", Rules.startingArmy(p))
+	player:SetAttribute("Fighting", if session.run then session.run.stage else 0)
+	local stats = player:FindFirstChild("leaderstats")
+	local stage = stats and stats:FindFirstChild("Stage") :: IntValue?
+	if stage then
+		stage.Value = p.best
+	end
+end
+
+-- While a player fights on their own client, their avatar waits out of the way.
+local function park(player: Player, away: boolean)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if character and root then
+		root.Anchored = away
+		character:PivotTo(if away then Places.PARK else Places.RETURN)
+	end
+end
+
+local function spawned(player: Player, character: Model)
+	local root = character:WaitForChild("HumanoidRootPart", 10)
+	local session = sessions[player]
+	if root and session and (session.run or session.away) then
+		task.wait() -- after Roblox has placed the character
+		park(player, true)
+	end
+end
+
+----------------------------------------------------------------------- sessions
+local function keep(player: Player, session: any)
+	local entry = session.entry
+	local saved = profiles:save(entry)
+	-- Only progress that is safely saved may appear on the leaderboard.
+	if saved and entry.savable and not entry.dirty and sessions[player] == session then
+		board:submit(player.UserId, entry.profile.best)
+	end
+end
+
 local function join(player: Player)
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats"
+	local best = Instance.new("IntValue")
+	best.Name = "Stage"
+	best.Parent = stats
+	stats.Parent = player
+	player.CharacterAdded:Connect(function(character)
+		spawned(player, character)
+	end)
+
 	local entry = profiles:load(player.UserId)
 	if player.Parent ~= Players then
 		profiles.entries[entry.key] = nil
@@ -28,22 +95,29 @@ local function join(player: Player)
 	local session = Session.new(entry)
 	session.onResult = function(outcome)
 		result:FireClient(player, outcome)
+		publish(player)
 		task.spawn(function()
-			profiles:save(entry)
+			keep(player, session)
 			Stage.validate(entry.profile.stage) -- have the next stage ready
 		end)
 	end
 	sessions[player] = session
+	publish(player)
+	if entry.savable then
+		board:submit(player.UserId, entry.profile.best) -- brings V0.1 players onto the board
+	end
 	Stage.validate(entry.profile.stage)
 end
 
 local function leave(player: Player)
 	local session = sessions[player]
-	sessions[player], budgets[player] = nil, nil
 	if session then
 		session.onResult = nil
 		session:abandon()
+		keep(player, session)
+		sessions[player], budgets[player] = nil, nil
 		profiles:release(session.entry)
+		board:forget(player.UserId)
 	end
 end
 
@@ -72,19 +146,38 @@ request.OnServerInvoke = function(player, action, argument)
 	if not allowed(player) then
 		return { profile = session:view() }
 	end
+	if action == "board" then
+		return { ok = true, state = board.state, list = board.list }
+	end
 	local ok, run = true, nil
 	if action == "start" then
 		run = session:start()
 		ok = run ~= nil
+		if ok then
+			session.away = true
+			park(player, true)
+		end
 	elseif action == "buy" then
 		ok = session.run == nil and session:buy(argument)
+	elseif action == "boost" then
+		ok = session.run == nil and session:buyBoost(argument)
+		if ok then
+			task.spawn(keep, player, session) -- spent gems are saved at once
+		end
 	elseif action == "select" then
 		ok = session.run == nil and session:select(argument)
 	elseif action == "retreat" then
 		session:abandon()
+	elseif action == "lobby" then
+		session:abandon()
+		if session.away then
+			session.away = false
+			park(player, false)
+		end
 	elseif action ~= "load" then
 		ok = false
 	end
+	publish(player)
 	return { ok = ok, run = run, profile = session:view() }
 end
 
@@ -95,19 +188,39 @@ steer.OnServerEvent:Connect(function(player, id, steering)
 	end
 end)
 
+MarketplaceService.ProcessReceipt = Purchases.handler(profiles, function(userId)
+	local player = Players:GetPlayerByUserId(userId)
+	local session = player and sessions[player]
+	return session and session.entry
+end, function(entry, product)
+	local player = Players:GetPlayerByUserId(entry.userId)
+	if player and sessions[player] then
+		update:FireClient(player, sessions[player]:view(), { gems = product.gems })
+	end
+end)
+
 Players.PlayerAdded:Connect(join)
 Players.PlayerRemoving:Connect(leave)
 for _, player in Players:GetPlayers() do
 	task.spawn(join, player)
 end
 
+----------------------------------------------------------------------- upkeep
 task.spawn(function()
 	while true do
 		task.wait(60)
-		for _, session in sessions do
-			task.spawn(function()
-				profiles:save(session.entry)
-			end)
+		for player, session in sessions do
+			task.spawn(keep, player, session)
+		end
+	end
+end)
+task.spawn(function()
+	while true do
+		board:refresh()
+		remotes:SetAttribute("Board", board.version) -- clients fetch the list when this changes
+		for _ = 1, 3 do
+			task.wait(Board.REFRESH / 3)
+			board:flush()
 		end
 	end
 end)

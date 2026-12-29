@@ -7,12 +7,14 @@ local Stage = require(game.ReplicatedStorage.Shared.Stage)
 
 local Profiles = {}
 Profiles.__index = Profiles
-Profiles.SCHEMA = 1
+-- 1: V0.1. 2: adds gems, boosts and receipts; everything from 1 is kept as it was.
+Profiles.SCHEMA = 2
 
 function Profiles.default(): any
 	return {
 		v = Profiles.SCHEMA, rev = 0, stage = 1, best = 0, coins = 0, army = 0, damage = 0,
 		weapons = { rifle = true }, weapon = "rifle", gen = Stage.VERSION,
+		gems = 0, boosts = {}, receipts = {},
 	}
 end
 
@@ -46,7 +48,23 @@ function Profiles.sanitize(raw: any): any
 	if p.weapons[raw.weapon] then
 		p.weapon = raw.weapon
 	end
-	-- Only one generator version exists. A future version keeps old generators here.
+	if raw.v >= 2 then
+		p.gems = whole(raw.gems, 0, 2 ^ 53)
+		if not p.gems or type(raw.boosts) ~= "table" or type(raw.receipts) ~= "table" then
+			return nil -- paid goods are never guessed at
+		end
+		for name in Rules.BOOSTS do
+			local level = whole(raw.boosts[name] or 0, 0, #Rules.BOOST_PRICES)
+			if not level then
+				return nil
+			end
+			p.boosts[name] = if level > 0 then level else nil
+		end
+		for _, id in raw.receipts do
+			table.insert(p.receipts, tostring(id))
+		end
+	end
+	-- Nothing is saved in the middle of a stage, so a new generator can simply take over.
 	p.gen = Stage.VERSION
 	return p
 end
@@ -134,7 +152,8 @@ function Profiles.save(self: any, entry: any, wait: number?): boolean
 	entry.dirty = false
 	local conflict = false
 	local snapshot = table.clone(entry.profile)
-	snapshot.weapons = table.clone(snapshot.weapons)
+	snapshot.weapons, snapshot.boosts = table.clone(snapshot.weapons), table.clone(snapshot.boosts)
+	snapshot.receipts = table.clone(snapshot.receipts)
 	local expected = snapshot.rev
 	snapshot.rev += 1
 	local ok = attempt(3, wait or 2, function()

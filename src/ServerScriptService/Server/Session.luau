@@ -20,6 +20,7 @@ function Session.view(self: any): any
 	return {
 		stage = p.stage, best = p.best, coins = p.coins, army = p.army, damage = p.damage,
 		weapon = p.weapon, weapons = table.clone(p.weapons), saving = self.entry.savable,
+		gems = p.gems, boosts = table.clone(p.boosts),
 	}
 end
 
@@ -35,13 +36,13 @@ function Session.start(self: any): any
 	self.runs += 1
 	local setup = {
 		id = self.runs, stage = stage, relief = relief, weapon = p.weapon,
-		army = Rules.armySize(p.army), ratio = Rules.damageRatio(p.damage, stage),
+		army = Rules.startingArmy(p), ratio = Rules.startingRatio(p, stage),
 	}
 	local layout = Stage.generate(stage, relief)
 	self.run = {
 		id = setup.id, stage = stage, ticks = 0, started = self.clock(),
 		sim = Sim.new({ layout = layout, army = setup.army, ratio = setup.ratio, weapon = setup.weapon }),
-		expected = layout.expected,
+		expected = layout.expected, coinBoost = Rules.boost(p.boosts, "coins"),
 	}
 	self.starting = false
 	return setup
@@ -58,19 +59,23 @@ function Session.finish(self: any, abandoned: boolean?): any
 	local sim, p = run.sim, self.entry.profile
 	local win = sim.status == "win"
 	local progress = sim:progress()
-	local coins
+	-- Loot is what the squad shot down; the bonus is for beating the Brute.
+	local loot = if abandoned then 0 else Rules.lootCoins(run.stage, sim.loot)
+	local bonus = if win then Rules.winBonus(run.stage, sim.army / run.expected) else 0
+	local coins = math.floor((loot + bonus) * run.coinBoost + 0.5)
+	-- A stage can only be won once, so its gems are only ever paid once.
+	local gems = if win then Rules.gemReward(run.stage) else 0
+	local record = win and run.stage > p.best
 	if win then
-		coins = Rules.winReward(run.stage, sim.army / run.expected)
 		p.best = math.max(p.best, run.stage)
 		p.stage = math.min(Rules.MAX_STAGE, math.max(p.stage, run.stage + 1))
-	else
-		coins = if abandoned then 0 else Rules.failReward(run.stage, progress)
 	end
 	p.coins = math.min(2 ^ 53, p.coins + coins)
-	if coins > 0 then
+	p.gems = math.min(2 ^ 53, p.gems + gems)
+	if win or coins > 0 then
 		self.entry.dirty = true
 	end
-	return { id = run.id, win = win, stage = run.stage, coins = coins, army = sim.army, kills = sim.kills, progress = progress, profile = self:view() }
+	return { id = run.id, win = win, stage = run.stage, coins = coins, loot = loot, bonus = bonus, gems = gems, record = record, army = sim.army, kills = sim.kills, progress = progress, profile = self:view() }
 end
 
 function Session.abandon(self: any): any
@@ -135,6 +140,23 @@ function Session.buy(self: any, kind: any): boolean
 		p.weapons[kind] = true
 		p.weapon = kind
 	end
+	self.entry.dirty = true
+	return true
+end
+
+-- Gems buy the next level of a permanent boost. Levels never expire.
+function Session.buyBoost(self: any, name: any): boolean
+	local p = self.entry.profile
+	if type(name) ~= "string" or not Rules.BOOSTS[name] then
+		return false
+	end
+	local level = p.boosts[name] or 0
+	local price = Rules.BOOST_PRICES[level + 1]
+	if not price or p.gems < price then
+		return false
+	end
+	p.gems -= price
+	p.boosts[name] = level + 1
 	self.entry.dirty = true
 	return true
 end
