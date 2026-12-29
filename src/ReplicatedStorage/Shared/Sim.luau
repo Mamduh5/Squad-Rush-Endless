@@ -10,7 +10,8 @@ Sim.__index = Sim
 
 export type Enemy = {
 	id: number, x: number, z: number, hp: number, max: number, bite: number,
-	radius: number, boss: boolean, offset: number, attack: number, hitBy: number,
+	radius: number, boss: boolean, offset: number, top: number,
+	state: string, clock: number, attacks: number, lanes: { number }, half: number, tell: number,
 }
 export type Event = { kind: string, [string]: any }
 
@@ -32,6 +33,7 @@ function Sim.new(setup: any, dt: number?)
 	self.boost = 1
 	self.status = "run" -- run, boss, win, lose
 	self.kills = 0
+	self.loot = 0 -- destroyed share of all enemies
 	self.reload = 0.3
 	self.bossTime = 0
 	self.bossEntity = nil :: Enemy?
@@ -92,17 +94,27 @@ end
 local function addEnemy(self: any, spec: any, z: number)
 	local enemy: Enemy = {
 		id = spec.id, x = spec.x, z = z, hp = spec.hp, max = spec.hp, bite = spec.bite,
-		radius = spec.radius, boss = spec.boss == true, offset = spec.offset or 0, attack = 0, hitBy = 0,
+		radius = spec.radius, boss = spec.boss == true, offset = spec.offset or 0, top = z,
+		state = "walk", clock = 0, attacks = 0, lanes = {}, half = 0, tell = 0, -- only the boss uses these
 	}
 	table.insert(self.enemies, enemy)
 	return enemy
 end
 
 local function damage(self: any, enemy: Enemy, amount: number, x: number, z: number)
+	local weapon = self.weapon
+	if enemy.boss then
+		amount *= weapon.armor * (if enemy.state == "stun" then Rules.BOSS.exposed else 1)
+	elseif weapon.push > 0 then
+		enemy.z = math.min(enemy.top, enemy.z + weapon.push)
+	end
 	enemy.hp -= amount
 	self:emit({ kind = "hit", id = enemy.id, x = x, z = z, boss = enemy.boss })
 	if enemy.hp <= 1e-9 then
 		self.kills += 1
+		if not enemy.boss then
+			self.loot = math.min(1, self.loot + enemy.max / self.layout.loot)
+		end
 		self:emit({ kind = "kill", id = enemy.id, x = enemy.x, z = enemy.z, boss = enemy.boss })
 		if enemy.boss then
 			self.status = "win"
@@ -165,7 +177,7 @@ local function moveBullets(self: any, dt: number)
 			end
 			if best then
 				if isCrate then
-					best.hp -= b.damage
+					best.hp -= b.damage * self.weapon.armor
 					self:emit({ kind = "crateHit", id = best.id, x = x, z = best.z - 1.8 })
 					alive = false
 					if best.hp <= 1e-9 then
@@ -199,6 +211,55 @@ local function moveBullets(self: any, dt: number)
 	end
 end
 
+local function moveBoss(self: any, e: Enemy, dt: number)
+	local B = Rules.BOSS
+	e.clock += dt
+	local function enter(state: string)
+		e.state, e.clock = state, 0
+	end
+	if e.state == "walk" then
+		local stop = self.z + B.stand
+		e.z = math.max(stop, e.z - B.walk * dt)
+		if e.z <= stop then
+			enter("idle")
+			self:emit({ kind = "bossReady", x = e.x, z = e.z })
+		end
+	elseif e.state == "idle" then
+		e.x += math.clamp(self.x * 0.6 - e.x, -B.drift * dt, B.drift * dt)
+		if e.clock >= B.pause or e.attacks == 0 then
+			-- Aim at where the squad stands now. Standing still is always wrong.
+			e.attacks += 1
+			local every = self.layout.boss.twin -- every nth attack covers two lanes
+			if (every > 0 and e.attacks % every == 0) or e.attacks > B.patience then
+				local mine = math.clamp(math.floor((self.x + HALF) / 8), 0, 2)
+				local other = (mine + 1 + self.rng:int(0, 1)) % 3
+				e.lanes, e.half = { mine * 8 - 8, other * 8 - 8 }, B.twin
+			else
+				e.lanes, e.half = { math.clamp(self.x, -HALF + B.lane, HALF - B.lane) }, B.lane
+			end
+			e.tell = math.max(B.quick, B.tell - 0.06 * (e.attacks - 1))
+			enter("warn")
+			self:emit({ kind = "bossWarn", lanes = e.lanes, half = e.half, time = e.tell, z = e.z })
+		end
+	elseif e.state == "warn" then
+		if e.clock >= e.tell then
+			local caught = false
+			for _, lane in e.lanes do
+				if math.abs(self.x - lane) < e.half + self:halfWidth() * 0.45 then
+					caught = true
+				end
+			end
+			self:emit({ kind = "bossSlam", lanes = e.lanes, half = e.half, z = e.z, caught = caught })
+			enter(if caught then "rest" else "stun")
+			if caught then
+				lose(self, e.bite, self.x, self.z + 1, "boss")
+			end
+		end
+	elseif e.clock >= (if e.state == "stun" then B.stun else B.rest) then
+		enter("idle")
+	end
+end
+
 local function moveEnemies(self: any, dt: number)
 	local enemies = self.enemies
 	local width = self:halfWidth()
@@ -209,18 +270,7 @@ local function moveEnemies(self: any, dt: number)
 		if alive and self.army > 0 then
 			local ahead = e.z - self.z
 			if e.boss then
-				local reach = width * 0.6 + 4.5
-				if ahead > reach then
-					e.z = math.max(self.z + reach, e.z - 5.5 * dt)
-					e.x += math.clamp(self.x - e.x, -4 * dt, 4 * dt)
-				else
-					e.attack += dt
-					if e.attack >= 0.55 then
-						e.attack = 0
-						self:emit({ kind = "bossHit", x = e.x, z = e.z })
-						lose(self, e.bite, self.x, self.z + 1, "boss")
-					end
-				end
+				moveBoss(self, e, dt)
 			else
 				if ahead < Rules.AGGRO then
 					e.z -= Rules.ENEMY_SPEED * dt

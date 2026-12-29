@@ -9,7 +9,7 @@ Bot.__index = Bot
 
 -- skill: chance of choosing the better gate, and how tightly it aims.
 function Bot.new(sim: any, seed: number, skill: number)
-	return setmetatable({ sim = sim, rng = Rng.new(seed, 991), skill = skill, next = 0, x = 0, row = 0, gate = nil :: any, wobble = 0 }, Bot)
+	return setmetatable({ sim = sim, rng = Rng.new(seed, 991), skill = skill, next = 0, x = 0, row = 0, gate = nil :: any, wobble = 0, seen = 0, dodge = false }, Bot)
 end
 
 function Bot.decide(self: any): number
@@ -62,6 +62,31 @@ function Bot.decide(self: any): number
 		local g = self.gate
 		local margin = math.min(g.half - 0.5, 2)
 		goal = math.clamp(goal, g.x - g.half + margin, g.x + g.half - margin)
+	end
+
+	-- Leave the lanes the Brute is about to slam, if noticed in time.
+	local boss = sim.bossEntity
+	if boss and boss.state == "warn" then
+		if self.seen ~= boss.attacks then
+			self.seen = boss.attacks
+			self.dodge = self.rng:chance(math.min(0.98, 0.3 + 0.7 * self.skill))
+		end
+		if self.dodge and boss.clock > 0.25 + 0.5 * (1 - self.skill) then
+			local clear = boss.half + width * 0.45 + 0.4
+			local limit = Rules.ROAD_HALF - math.min(width * 0.8, 3.6)
+			local best = nil
+			for i = -9, 9 do
+				local spot = i
+				local safe = math.abs(spot) <= limit
+				for _, lane in boss.lanes do
+					safe = safe and math.abs(spot - lane) >= clear
+				end
+				if safe and (not best or math.abs(spot - x) < math.abs(best - x)) then
+					best = spot
+				end
+			end
+			return best or x
+		end
 	end
 
 	-- Do not walk into solid things.

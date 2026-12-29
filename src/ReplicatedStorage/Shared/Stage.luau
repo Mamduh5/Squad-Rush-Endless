@@ -9,7 +9,7 @@ local Sim = require(script.Parent.Sim)
 local Bot = require(script.Parent.Bot)
 
 local Stage = {}
-Stage.VERSION = 1
+Stage.VERSION = 2
 Stage.MAX_RELIEF = 5 -- bounded repair attempts; relief 6 is the fallback layout
 Stage.FALLBACK = 6
 Stage.POLITE = true -- spread validation over many frames; headless checks turn this off
@@ -68,23 +68,24 @@ local SHAPES = {
 local EARLY_SHAPES = { "line", "cluster", "wedge" }
 local ALL_SHAPES = { "line", "cluster", "wedge", "column", "flanks", "scatter" }
 
--- 0.55 for the first stage, approaching 1. Every fifth stage is a harder elite.
+-- How hard a stage presses a player who is exactly on par. Rises quickly over the first
+-- stages and then levels off. Every fifth stage is an elite; the one after it is calmer.
 function Stage.difficulty(stage: number): number
-	local base = 0.55 + 0.45 * (1 - 1 / (1 + (stage - 1) / 8))
-	return base + ({ 0, 0.03, 0.08, 0, 0.3 })[(stage - 1) % 5 + 1]
+	local base = 0.47 + 1.0 * (1 - 1 / (1 + (stage - 1) / 11))
+	return base * ({ 0.94, 1, 1.05, 1, 1.14 })[(stage - 1) % 5 + 1]
 end
 
 local function newContext(stage: number, relief: number, rng: any)
 	local ease = if relief >= Stage.FALLBACK then 0.4 else Rules.power(0.85, relief)
 	return {
-		stage = stage, rng = rng, z = 58, expected = Rules.armySize(Rules.expectedArmyLevel(stage)),
+		stage = stage, rng = rng, z = 44, weapon = Rules.expectedWeapon(stage), expected = Rules.armySize(Rules.expectedArmyLevel(stage)),
 		boost = 1, difficulty = Stage.difficulty(stage) * ease, nextId = 0,
 		enemies = {}, rows = {}, crates = {}, hazards = {}, beats = {},
 	}
 end
 
 local function unit(c: any): number
-	return Rules.firepower(c.expected) * c.boost
+	return Rules.firepower(c.expected) * c.boost * c.weapon
 end
 
 local function wave(c: any, z: number, seconds: number, count: number, shape: string, x: number?)
@@ -117,7 +118,7 @@ end
 -- Weak stragglers between the fights keep the guns busy.
 local function strays(c: any, from: number, to: number)
 	local rng = c.rng
-	local gap = if c.expected < 12 then 13 else 8
+	local gap = if c.expected < 12 then 10 else 7
 	local z = from + rng:range(0, gap)
 	while z < to do
 		c.nextId += 1
@@ -284,7 +285,7 @@ local function plan(c: any): { string }
 	if stage == 1 then
 		return OPENING
 	end
-	local count = math.min(12, 7 + math.floor(stage / 2)) + rng:int(0, 1)
+	local count = math.min(9, 6 + math.floor(stage / 3)) + rng:int(0, 1)
 	local bag = if stage < 3 then MIDDLE else FULL
 	local out, sinceRow, tolls = { if rng:chance(0.5) then "horde" else "gates" }, 0, 0
 	if not ROWS[out[1]] then
@@ -327,10 +328,12 @@ function Stage.generate(stage: number, relief: number): any
 	local elite = Rules.isElite(stage)
 	local boss = {
 		id = 100000, x = 0, boss = true, radius = 3.1,
-		hp = (if elite then 9.5 else 7.5) * c.difficulty * unit(c),
-		bite = math.max(1, math.floor(c.expected * 0.07 + 0.5)),
+		hp = (if elite then 15 else 12) * math.clamp(c.difficulty, 0.8, 1.2) * unit(c), -- long enough to attack
+		-- One slam costs about a quarter of the squad.
+		bite = math.max(1, math.floor(c.expected * (0.14 + 0.12 * c.difficulty) + 0.5)),
+		twin = if elite then 2 elseif stage > 10 then 3 else 0,
 	}
-	local escorts, at = {}, 0.8
+	local escorts, at = {}, 3
 	for group = 1, if elite then 4 else 3 do
 		local side, count = rng:sign(), rng:int(3, 5)
 		for i = 1, count do
@@ -340,7 +343,7 @@ function Stage.generate(stage: number, relief: number): any
 				bite = math.max(1, math.floor(c.expected * 0.14 / count + 0.5)),
 			})
 		end
-		at += rng:range(2.4, 3.2)
+		at += rng:range(3.4, 4.4)
 	end
 	table.sort(c.enemies, function(a, b)
 		return if a.z == b.z then a.id < b.id else a.z < b.z
@@ -348,7 +351,12 @@ function Stage.generate(stage: number, relief: number): any
 	table.sort(c.crates, function(a, b)
 		return if a.z == b.z then a.x < b.x else a.z < b.z
 	end)
+	local loot = 0
+	for _, e in c.enemies do
+		loot += e.hp
+	end
 	return {
+		loot = loot,
 		stage = stage, version = Stage.VERSION, relief = relief, seed = seed, elite = elite,
 		length = c.z + 12, beats = c.beats, enemies = c.enemies, rows = c.rows, crates = c.crates,
 		hazards = c.hazards, boss = boss, escorts = escorts, expected = c.expected,
@@ -399,11 +407,11 @@ function Stage.check(layout: any): string?
 	return nil
 end
 
--- An imperfect player with expected upgrades and a rifle must win with some margin.
+-- Plays a layout with the reference bot and exactly the strength the stage expects.
 function Stage.simulate(layout: any, options: any?): any
 	local o = options or {}
 	local sim: any = Sim.new({
-		layout = layout, weapon = o.weapon or "rifle", ratio = o.ratio or 1,
+		layout = layout, weapon = o.weapon or "rifle", ratio = o.ratio or Rules.expectedWeapon(layout.stage),
 		army = o.army or Rules.armySize(Rules.expectedArmyLevel(layout.stage)),
 	}, o.dt or 1 / 20)
 	local bot = Bot.new(sim, o.seed or layout.seed, o.skill or 0.7)
@@ -420,7 +428,9 @@ end
 
 local cache: { [number]: number } = {}
 
--- Finds the lowest relief whose layout is geometrically sound and beatable.
+-- Finds the lowest relief whose layout is sound and fair, always at exactly the strength
+-- the stage expects. An ordinary stage must fall to a good player and to an average one
+-- in at least one of two tries. An elite must fall to good play every time.
 -- At most MAX_RELIEF + 1 attempts, then the fallback, so this always ends.
 function Stage.validate(stage: number): number
 	local known = cache[stage]
@@ -431,18 +441,22 @@ function Stage.validate(stage: number): number
 	for relief = 0, Stage.MAX_RELIEF do
 		local layout = Stage.generate(stage, relief)
 		if Stage.check(layout) == nil then
-			local wins, losses = 0, 0
-			-- An elite only has to be winnable about half the time by an average player.
-			local need, spare = if layout.elite then 2 else 3, if layout.elite then 3 else 2
-			while wins < need and losses < spare do
-				local sim = Stage.simulate(layout, { seed = layout.seed + wins * 10 + losses, polite = Stage.POLITE })
-				if sim.status == "win" and sim.army >= layout.expected * 0.12 then
-					wins += 1
-				else
-					losses += 1
+			local function wins(skill: number, tries: number, need: number): boolean
+				for t = 1, tries do
+					local sim = Stage.simulate(layout, { seed = layout.seed + t * 10, skill = skill, polite = Stage.POLITE })
+					if sim.status == "win" and sim.army >= layout.expected * 0.05 then
+						need -= 1
+					end
+					if need <= 0 then
+						return true
+					elseif need > tries - t then
+						return false
+					end
 				end
+				return false
 			end
-			if wins == need then
+			local fair = if layout.elite then wins(0.95, 2, 2) else wins(0.95, 2, 1) and wins(0.7, 2, 1)
+			if fair then
 				answer = relief
 				break
 			end
