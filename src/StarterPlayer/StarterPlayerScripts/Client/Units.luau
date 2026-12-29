@@ -66,6 +66,19 @@ function Units.take(kind: string): any
 	return rig or newRig(kind)
 end
 
+-- Build the pools a few models per frame, so the first stage does not stutter.
+function Units.warm()
+	for _, want in { { "rifle", Rules.MAX_VISIBLE }, { "enemy", Rules.MAX_ENEMIES }, { "boss", 1 } } do
+		local kind = want[1]
+		for i = 1, want[2] do
+			Units.give(newRig(kind))
+			if i % 3 == 0 then
+				task.wait()
+			end
+		end
+	end
+end
+
 function Units.give(rig: any)
 	if rig.flash > 0 then
 		rig.flash = 0
@@ -181,6 +194,9 @@ end
 -- Knock down some drawn soldiers near a point (squad-relative x), then close ranks.
 function Units.casualties(count: number, armyAfter: number, near: number, root: CFrame)
 	local drawn = #squad
+	if drawn == 0 then
+		return -- an earlier hit in the same step already took the last soldier
+	end
 	local before = armyAfter + count
 	local lost = math.clamp(math.ceil(drawn * count / math.max(1, before)), 1, math.min(8, drawn))
 	for _ = 1, lost do

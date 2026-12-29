@@ -1,7 +1,7 @@
 -- Black-box player for a running playtest (Client). It sees only what is drawn and
 -- acts only through real mouse and button input, never through game modules.
 -- Usage (Client): require(game.ReplicatedStorage.QA.Player)(args)
--- args: { stages = 3, skill = 0.9, buy = true, device = "mouse"|"touch"|"keys" }. Progress: workspace attribute QAPlayer.
+-- args: { stages = 3, skill = 0.9, save = 4 (stop upgrading from that stage until every weapon is unlocked), device = "mouse"|"touch"|"keys" }. Progress: workspace attribute QAPlayer.
 return function(args)
 local UIS = game:GetService("UserInputService")
 local virtual = UIS:CreateVirtualInput()
@@ -15,6 +15,14 @@ local token = os.clock()
 workspace:SetAttribute("QAToken", token)
 local log = {}
 local function note(line) table.insert(log, line) workspace:SetAttribute("QAPlayer", table.concat(log, "\n")) end
+-- Any script error or game warning is part of the result; a stage can look fine without being fine.
+local problems = 0
+game:GetService("LogService").MessageOut:Connect(function(text, kind)
+	if workspace:GetAttribute("QAToken") == token and (kind == Enum.MessageType.MessageError or text:find("SquadRush", 1, true)) then
+		problems += 1
+		if problems <= 5 then note("PROBLEM " .. text) end
+	end
+end)
 local function find(root, text)
 	for _, d in root:GetDescendants() do
 		if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text:find(text) then return d end
@@ -153,7 +161,8 @@ task.spawn(function()
 	for i = 1, args.stages or 3 do
 		if args.buy ~= false then
 			local want = find(base, "Unlock: ")
-			for _ = 1, if args.save and want then 0 else 12 do
+			local at = number(find(base, "STAGE").Text:gsub("%a", ""))
+			for _ = 1, if args.save and want and at >= args.save then 0 else 12 do
 				local coins = number(find(base, "coins$").Text) or 0
 				local best, cost = nil, coins + 1
 				for _, title in { "Starting squad", "^Damage$" } do
@@ -179,12 +188,14 @@ task.spawn(function()
 		local waited = os.clock()
 		while not play.Visible and os.clock() - waited < 8 do task.wait() end
 		if not play.Visible then note("start button did not respond: " .. label) return end
-		local state, next, peak, frames, worst = {}, 0, 0, 0, 0
+		local state, next, peak, frames, worst, hitches = {}, 0, 0, 0, 0, {}
 		workspace:SetAttribute("QAStage", label)
 		while play.Visible and workspace:GetAttribute("QAToken") == token do
 			local dt = Run.RenderStepped:Wait()
 			frames += 1
 			worst = math.max(worst, dt)
+			if os.clock() - t0 > 200 then note("PROBLEM stage never ended: " .. label) return end
+			if dt > 0.15 then table.insert(hitches, string.format("%.1fs:%dms", os.clock() - t0, dt * 1000)) end
 			peak = math.max(peak, number(countText.Text) or 0)
 			if os.clock() > next and countGui.Enabled then
 				next = os.clock() + 0.12
@@ -198,10 +209,10 @@ task.spawn(function()
 		local head = find(base, "VICTORY") or find(base, "DEFEATED") or find(base, "SQUAD")
 		local sub
 		for _, d in base:GetChildren() do if d:IsA("TextLabel") and d.RichText then sub = d.Text:gsub("<[^>]->", "") end end
-		note(string.format("%s | %s | %s | %.0fs peak %d | %.0f fps worst %.0fms", label, head.Text, sub or "", seconds, peak, frames / seconds, worst * 1000))
+		note(string.format("%s | %s | %s | %.0fs peak %d | %.0f fps worst %.0fms | %d parts %.0f MB %s", label, head.Text, (sub or ""):gsub("\n", " "), seconds, peak, frames / seconds, worst * 1000, #workspace:GetDescendants(), game:GetService("Stats"):GetTotalMemoryUsageMb(), table.concat(hitches, " ")))
 		task.wait(args.pause or 0.6)
 	end
-	note("done")
+	note(`done, {problems} problems`)
 end)
 return "started"
 end

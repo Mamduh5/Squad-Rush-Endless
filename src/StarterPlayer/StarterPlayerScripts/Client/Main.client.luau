@@ -399,7 +399,11 @@ local function frame(dt: number)
 				end
 				local root = C(sim.x, 0, -sim.z)
 				for _, e in sim.events do
-					handle(e, root)
+					-- A failed effect must never stop the stage.
+					local ok, problem = pcall(handle, e, root)
+					if not ok then
+						warn(`[SquadRush] {e.kind}: {problem}`)
+					end
 				end
 				table.clear(sim.events)
 				if sim.status == "win" or sim.status == "lose" then
@@ -475,3 +479,4 @@ repeat
 	end
 until profile
 toBase(nil)
+task.spawn(Units.warm)

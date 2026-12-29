@@ -68,9 +68,9 @@ local SHAPES = {
 local EARLY_SHAPES = { "line", "cluster", "wedge" }
 local ALL_SHAPES = { "line", "cluster", "wedge", "column", "flanks", "scatter" }
 
--- 0.62 for the first stage, approaching 1.2. Every fifth stage is a harder elite.
+-- 0.55 for the first stage, approaching 1. Every fifth stage is a harder elite.
 function Stage.difficulty(stage: number): number
-	local base = 0.62 + 0.58 * (1 - 1 / (1 + (stage - 1) / 8))
+	local base = 0.55 + 0.45 * (1 - 1 / (1 + (stage - 1) / 8))
 	return base + ({ 0, 0.03, 0.08, 0, 0.3 })[(stage - 1) % 5 + 1]
 end
 
@@ -179,10 +179,10 @@ local function row(c: any, z: number, kinds: { string }): (number, number)
 	local best, worst, bestX, worstX = -math.huge, math.huge, 0, 0
 	for i, kind in kinds do
 		local g: any = gate(c, kind)
-		-- Two gates never offer the same thing.
+		-- Two gates of one kind always differ clearly: +7 or +6 is not a decision.
 		for _, other in gates do
-			if other.op == g.op and other.value == g.value then
-				g.value = Rules.nice(g.value * 1.6 + 1)
+			if other.op == g.op and math.max(other.value, g.value) < 1.5 * math.min(other.value, g.value) then
+				g.value = Rules.nice(math.max(other.value, g.value) * 1.6 + 1)
 			end
 		end
 		g.x = -Rules.ROAD_HALF + half * (2 * i - 1)

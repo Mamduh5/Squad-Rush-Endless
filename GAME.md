@@ -10,7 +10,7 @@ Prepare, run a stage (about 35 to 70 seconds), fight the Brute, collect coins, u
 
 - **Steering** is the only control: mouse position, touch drag, A/D or arrows, gamepad stick. Space, Enter or gamepad A starts a stage.
 - **Army** is a number. At most 45 soldiers are drawn; the badge shows the true count.
-- **Gates** span the road, and the squad's centre decides which one counts. Each row resolves once. Division rounds down. A gate never leaves fewer than 1 soldier. Two gates in a row are never identical. The best number is not always the best route: packs wait behind some, barricades stand in front of others.
+- **Gates** span the road, and the squad's centre decides which one counts. Each row resolves once. Division rounds down. A gate never leaves fewer than 1 soldier. Two gates of the same kind in a row always differ by at least half. The best number is not always the best route: packs wait behind some, barricades stand in front of others.
 - **Crates** show their reward and durability. Shoot one open for soldiers or +25% power for the rest of the stage. Walking into an unopened crate costs soldiers.
 - **Barricades** cannot be shot. Go around.
 - **Enemies** are one type. Each costs soldiers when it reaches the squad. Weak stragglers fill the road between fights. The **Brute** is the larger version and ends every stage; every fifth stage is an elite with a tougher one.
@@ -31,7 +31,7 @@ All numbers are in `Rules.luau` and `Stage.luau`. `s` is the stage, `L` an upgra
 | scale | (9 + s) / 10 |
 | Victory | 100 × scale × (1.5 if elite) × (1 + 0.5 × surviving share of the expected army) |
 | Defeat | 50 × scale × progress, nothing below 20% progress |
-| Difficulty | 0.62 + 0.58 × (1 − 1 / (1 + (s − 1) / 8)) + {0, 0.03, 0.08, 0, 0.3} by position in each five stages |
+| Difficulty | 0.55 + 0.45 × (1 − 1 / (1 + (s − 1) / 8)) + {0, 0.03, 0.08, 0, 0.3} by position in each five stages |
 
 **How they relate.** The generator walks through a stage tracking an *expected army*: it starts at the army a player reaches by spending 40% of ordinary income on army size, and moves with each gate, crate and fight. Enemy health is written in seconds of fire from that expected army, times difficulty. Gate and crate rewards are fractions of it. So numbers grow forever while the length and shape of a fight stay human.
 

@@ -28,17 +28,17 @@ Rules.WEAPONS = {
 	rifle = {
 		name = "Rifle", blurb = "Long range", price = 0, order = 1,
 		interval = 0.2, barrels = 5, pellets = 1, spread = 0, jitter = 0,
-		range = 88, speed = 170, dps = 1, pierce = 0,
+		range = 70, speed = 170, dps = 1, pierce = 0,
 	},
 	shotgun = {
 		name = "Shotgun", blurb = "Short, wide blasts", price = 250, order = 2,
 		interval = 0.5, barrels = 4, pellets = 5, spread = 20, jitter = 0,
-		range = 46, speed = 150, dps = 1.7, pierce = 1,
+		range = 44, speed = 150, dps = 1.7, pierce = 1,
 	},
 	machinegun = {
 		name = "Machine Gun", blurb = "Fast, medium range", price = 900, order = 3,
 		interval = 1 / 12, barrels = 4, pellets = 1, spread = 0, jitter = 5,
-		range = 66, speed = 160, dps = 1.45, pierce = 0,
+		range = 58, speed = 160, dps = 1.45, pierce = 0,
 	},
 } :: { [string]: Weapon }
 

@@ -82,6 +82,8 @@ request.OnServerInvoke = function(player, action, argument)
 		ok = session.run == nil and session:select(argument)
 	elseif action == "retreat" then
 		session:abandon()
+	elseif action ~= "load" then
+		ok = false
 	end
 	return { ok = ok, run = run, profile = session:view() }
 end

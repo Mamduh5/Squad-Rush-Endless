@@ -108,7 +108,7 @@ local function buildPlay()
 	pressable(ui.retreat, function() Hud.onRetreat() end)
 
 	ui.hint = make("TextLabel", {
-		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 126), Size = UDim2.fromOffset(620, 46), BackgroundTransparency = 0.15,
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 66), Size = UDim2.fromOffset(620, 40), BackgroundTransparency = 0.15,
 		BackgroundColor3 = INK, TextScaled = true, Visible = false,
 	}, play)
 	make("UITextSizeConstraint", { MaxTextSize = 24 }, ui.hint)
@@ -200,7 +200,7 @@ function Hud.init(anchor: BasePart)
 		ui.top.Size = UDim2.fromOffset(if tall then 370 else 440, 52)
 		ui.top.Position = UDim2.new(0.5, if tall then 66 else 0, 0, 12)
 		ui.boss.Size = UDim2.fromOffset(if tall then 490 else 560, 40)
-		ui.hint.Size = UDim2.fromOffset(if tall then 510 else 620, 46)
+		ui.hint.Size = UDim2.fromOffset(if tall then 510 else 620, 40)
 		ui.sheet.Size = UDim2.fromOffset(if tall then 516 else 700, 268)
 	end
 	camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
@@ -261,6 +261,7 @@ function Hud.hint(text: string?)
 		pop(ui.hint)
 	end
 	ui.hint.Visible = text ~= nil
+	ui.hint.Position = UDim2.new(0.5, 0, 0, if ui.boss.Visible then 124 else 66)
 end
 
 ----------------------------------------------------------------- between stages
