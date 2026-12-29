@@ -1,0 +1,10 @@
+{
+  "Workspace": { "StreamingEnabled": ["bool", false], "FallenPartsDestroyHeight": ["float", -500] },
+  "Players": { "CharacterAutoLoads": ["bool", false] },
+  "Lighting": {
+    "Ambient": ["Color3", [0.42, 0.42, 0.5]], "OutdoorAmbient": ["Color3", [0.5, 0.5, 0.56]],
+    "Brightness": ["float", 2.6], "ClockTime": ["float", 15.2], "GeographicLatitude": ["float", 30],
+    "EnvironmentDiffuseScale": ["float", 0.6], "EnvironmentSpecularScale": ["float", 0.4], "ShadowSoftness": ["float", 0.25]
+  },
+  "HttpService": { "HttpEnabled": ["bool", false] }
+}
