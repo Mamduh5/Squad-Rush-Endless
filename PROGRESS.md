@@ -2,7 +2,7 @@
 
 ## Status
 
-Release candidate for private testing. The full loop works: prepare, play, win or lose, earn, upgrade, continue, without a last stage. The experience is **private**. It has been saved to Roblox but **not published**.
+Release candidate for private testing. The full loop works: prepare, play, win or lose, earn, upgrade, continue, without a last stage. The experience is **private**. The owner published it for testing on 2026-12-29 as place version 25.
 
 - Place `112856657506415`, universe `10796733910`. Scripts: this repository. Baked models: only in the place (`ReplicatedStorage.Assets`).
 - Recovery: `git log` for scripts, the place's version history on Roblox for models.
@@ -51,4 +51,4 @@ Release candidate for private testing. The full loop works: prepare, play, win o
 
 ## Next
 
-Owner: publish from Studio (File > Publish to Roblox; the experience is private), play it, ideally once on a phone, and decide whether it is fun. Confirm that progress survives leaving and rejoining.
+Owner: play the private build, ideally once on a phone, and decide whether it is fun. Confirm that progress survives leaving and rejoining.
