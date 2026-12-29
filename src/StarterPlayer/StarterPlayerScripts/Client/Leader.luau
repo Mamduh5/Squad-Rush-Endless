@@ -2,7 +2,7 @@
 -- The player's own avatar, leading the squad on the battlefield. It is a local copy: the
 -- real one waits in the lobby. It is decoration only and never affects the simulation.
 local Players = game:GetService("Players")
-local Assets = game.ReplicatedStorage:WaitForChild("Assets")
+local Toy = game.ReplicatedStorage:WaitForChild("Toy")
 
 local Leader = {}
 local player = Players.LocalPlayer
@@ -12,11 +12,13 @@ local CLIPS = {
 	R6 = { run = 180426354, aim = 180435571, cheer = 129423030, hold = 182393478 },
 }
 local SIZE = 0.78
+local HELD = 1.05
 
 local model: Model?
 local root: BasePart
 local grip: Attachment?
 local gun: BasePart?
+local hold = CFrame.new()
 local height = 0
 local tracks: { [string]: AnimationTrack } = {}
 local playing = ""
@@ -64,7 +66,10 @@ function Leader.build(weapon: string)
 	copy.Parent = workspace
 	model = copy
 	grip = copy:FindFirstChild("RightGripAttachment", true) :: Attachment?
-	local held = Assets[GUNS[weapon]]:Clone()
+	local held = Toy[GUNS[weapon]]:Clone()
+	local rest: CFrame = held:GetAttribute("Rest")
+	held.Size *= HELD
+	hold = rest.Rotation + rest.Position * HELD
 	held.CanCollide, held.CastShadow = false, false
 	held.Anchored = true
 	held.Parent = copy
@@ -103,7 +108,7 @@ function Leader.draw(at: CFrame, stance: string, fallen: number?)
 	local drop = math.min(1, (fallen or 0) * 3)
 	root.CFrame = at * CFrame.new(0, height * (1 - drop) + 0.6 * drop, 0) * CFrame.Angles(drop * math.pi / 2, 0, 0)
 	if gun and grip then
-		gun.CFrame = grip.WorldCFrame
+		gun.CFrame = grip.WorldCFrame * hold
 	end
 end
 

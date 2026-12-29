@@ -1,0 +1,36 @@
+-- Lines the models up for a look (Edit). Returns nothing useful; remove Workspace.ToyShow afterwards.
+local T = game.ReplicatedStorage.Toy
+local old = workspace:FindFirstChild("ToyShow") if old then old:Destroy() end
+local f = Instance.new("Folder") f.Name = "ToyShow" f.Parent = workspace
+local function put(names, at, scale)
+	for _, n in names do
+		local p = T[n]:Clone()
+		local rest = p:GetAttribute("Rest")
+		p.Size *= scale or 1
+		p.CFrame = at * (rest.Rotation + rest.Position * (scale or 1))
+		p.CastShadow = true p.Parent = f
+	end
+end
+local floor = Instance.new("Part") floor.Anchored = true floor.Size = Vector3.new(120, 1, 120) floor.Position = Vector3.new(0, -0.5, -600) floor.Color = Color3.fromRGB(214, 160, 104) floor.Material = Enum.Material.SmoothPlastic floor.Parent = f
+local C, A = CFrame.new, CFrame.Angles
+local turn = A(0, math.pi, 0)
+local function soldier(gun, at) put({ "SoldierBody", "SoldierArms" .. gun, "SoldierLegL", "SoldierLegR" }, at) end
+for i, g in { "Rifle", "Shotgun", "MachineGun", "Sniper", "Rocket" } do
+	soldier(g, C(-14 + i * 3.2, 0, -600) * A(0, math.pi - 0.5, 0))
+	soldier(g, C(-14 + i * 3.2, 0, -606) * A(0, 0.35, 0))
+end
+put({ "GruntBody", "GruntArmL", "GruntArmR", "GruntLegL", "GruntLegR" }, C(6, 0, -600) * A(0, math.pi - 0.4, 0), 1.06)
+put({ "GruntBody", "GruntArmL", "GruntArmR", "GruntLegL", "GruntLegR" }, C(9, 0, -600) * A(0, math.pi + 0.5, 0), 1.06)
+put({ "BruteBody", "BruteArmL", "BruteArmR", "BruteLegL", "BruteLegR", "BruteCrown" }, C(18, 0, -604) * A(0, math.pi - 0.35, 0), 3)
+put({ "BruteKey" }, C(18, 0, -604) * A(0, math.pi - 0.35, 0) * C(0, 2.1 * 3, 0.75 * 3) * A(0.5, 0, 0), 3)
+put({ "TankHull", "TankTurret", "TankGun" }, C(-20, 0, -602) * A(0, math.pi - 0.55, 0))
+local x, z = -40, -640
+for _, p in T:GetChildren() do
+	if p.Name:match("^Thing") or p.Name:match("^Crate") or p.Name:match("^Gate") or p.Name == "Ruler" or p.Name == "Barricade" then
+		local w = p.Size.X
+		put({ p.Name }, C(x + w / 2, 0, z) * A(0, math.pi, 0))
+		x += w + 2.5
+		if x > 40 then x = -40 z -= 22 end
+	end
+end
+return "shown"

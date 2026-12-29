@@ -2,13 +2,15 @@
 -- The look of every screen: chunky outlined panels and buttons, 3D icons, one type scale.
 local TweenService = game:GetService("TweenService")
 local Assets = game.ReplicatedStorage:WaitForChild("Assets")
+local Toy = game.ReplicatedStorage:WaitForChild("Toy")
 
 local Ui = {}
 local rgb = Color3.fromRGB
-Ui.INK, Ui.PANEL, Ui.CARD, Ui.WELL = rgb(22, 26, 46), rgb(44, 54, 96), rgb(62, 76, 130), rgb(32, 40, 74)
-Ui.WHITE, Ui.SOFT = rgb(255, 255, 255), rgb(190, 204, 240)
-Ui.BLUE, Ui.GREEN, Ui.GOLD = rgb(48, 150, 255), rgb(72, 206, 86), rgb(255, 204, 56)
-Ui.RED, Ui.PURPLE, Ui.ORANGE, Ui.GREY = rgb(244, 78, 78), rgb(188, 100, 255), rgb(255, 158, 44), rgb(110, 120, 156)
+-- Army-green moulded trays with cream labels: the colours of the box the toys came in.
+Ui.INK, Ui.PANEL, Ui.CARD, Ui.WELL = rgb(24, 44, 36), rgb(52, 116, 66), rgb(74, 150, 82), rgb(34, 82, 52)
+Ui.WHITE, Ui.SOFT, Ui.PAPER = rgb(255, 255, 255), rgb(214, 240, 200), rgb(255, 244, 214)
+Ui.BLUE, Ui.GREEN, Ui.GOLD = rgb(48, 146, 255), rgb(104, 212, 66), rgb(255, 204, 56)
+Ui.RED, Ui.PURPLE, Ui.ORANGE, Ui.GREY = rgb(244, 78, 78), rgb(168, 98, 246), rgb(255, 142, 40), rgb(112, 132, 122)
 Ui.TITLE = Font.new("rbxasset://fonts/families/FredokaOne.json")
 Ui.BODY = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.ExtraBold)
 
@@ -100,9 +102,18 @@ function Ui.paint(b: any, color: Color3)
 end
 
 local VIEWS: { [string]: { CFrame } } = {
-	Coin = { CFrame.Angles(0, math.rad(62), 0) }, Gem = { CFrame.Angles(math.rad(8), math.rad(20), 0) },
+	Coin = { CFrame.Angles(0, math.rad(152), 0) }, Gem = { CFrame.Angles(math.rad(8), math.rad(20), 0) },
 	GunRifle = { CFrame.Angles(math.rad(10), math.rad(-68), 0) }, GunShotgun = { CFrame.Angles(math.rad(10), math.rad(-68), 0) },
 	GunMachineGun = { CFrame.Angles(math.rad(10), math.rad(-62), 0) },
+}
+
+local SOLDIER = { "SoldierBody", "SoldierArmsRifle", "SoldierLegL", "SoldierLegR" }
+local GROUPS: { [string]: any } = {
+	Soldier = { pieces = SOLDIER, turn = math.rad(207), middle = 1.75, reach = 1.8 },
+	Trophy = { pieces = SOLDIER, turn = math.rad(207), middle = 1.75, reach = 1.8 },
+	Helmet = { pieces = { "SoldierBody" }, turn = math.rad(200), middle = 2.72, reach = 0.92 },
+	Brute = { pieces = { "BruteBody" }, turn = math.rad(190), middle = 2.86, reach = 0.98 },
+	Tank = { pieces = { "TankHull", "TankTurret", "TankGun" }, turn = math.rad(222), middle = 1.9, reach = 3.4 },
 }
 
 -- A picture of a real game model. Drawn once, so it costs nothing per frame.
@@ -112,15 +123,16 @@ function Ui.icon(parent: Instance, name: string, props: { [string]: any }, zoom:
 		v[k] = value
 	end
 	local reach = 0
-	if name == "Soldier" or name == "Trophy" then
-		for _, piece in { "SoldierRifle", "SoldierLegL", "SoldierLegR" } do
-			local p = Assets:WaitForChild(piece):Clone()
-			p.CFrame = CFrame.Angles(0, math.rad(205), 0) * CFrame.new(0, -1.75, 0) * p:GetAttribute("Rest")
+	local group = GROUPS[name]
+	if group then
+		for _, piece in group.pieces do
+			local p = Toy:WaitForChild(piece):Clone()
+			p.CFrame = CFrame.Angles(0, group.turn, 0) * CFrame.new(0, -group.middle, 0) * p:GetAttribute("Rest")
 			p.Parent = v
 		end
-		reach = 1.75
+		reach = group.reach
 	else
-		local p = Assets:WaitForChild(name):Clone()
+		local p = (Toy:FindFirstChild(name) or Assets:WaitForChild(name)):Clone()
 		p.CFrame = VIEWS[name][1]
 		p.Parent = v
 		reach = if name:sub(1, 3) == "Gun" then p.Size.Z * 0.46 else math.max(p.Size.Y, p.Size.Z) * 0.56

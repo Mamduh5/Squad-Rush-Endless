@@ -4,31 +4,47 @@
 local Rules = require(game.ReplicatedStorage.Shared.Rules)
 
 local Units = {}
-local Assets = game.ReplicatedStorage.Assets
+local Assets = game.ReplicatedStorage:WaitForChild("Toy")
 local HIDDEN = CFrame.new(0, -400, 0)
 local V, C, A = Vector3.new, CFrame.new, CFrame.Angles
-local WHITE = Color3.fromRGB(255, 255, 255)
 local UPRIGHT = A(0, 0, math.pi / 2)
 
 local folder = Instance.new("Folder")
 folder.Name = "Units"
 Units.root = folder
 
+local ROLES = { "body", "legL", "legR", "armL", "armR", "key", "crown" }
+local LIMBS = { armL = "ArmL", armR = "ArmR", legL = "LegL", legR = "LegR", body = "Body", key = "Key", crown = "Crown" }
+local function limbs(prefix: string, roles: { string }): any
+	local out = {}
+	for _, role in roles do
+		out[role] = prefix .. LIMBS[role]
+	end
+	return out
+end
+local function soldier(gun: string): any
+	local out = limbs("Soldier", { "body", "legL", "legR" })
+	out.arms = "SoldierArms" .. gun
+	return out
+end
+local FIVE = { "body", "legL", "legR", "armL", "armR" }
 local KINDS: { [string]: any } = {
-	rifle = { "SoldierRifle", "SoldierLegL", "SoldierLegR" },
-	shotgun = { "SoldierShotgun", "SoldierLegL", "SoldierLegR" },
-	machinegun = { "SoldierMachineGun", "SoldierLegL", "SoldierLegR" },
-	enemy = { "EnemyBody", "EnemyLegL", "EnemyLegR", "EnemyArmL", "EnemyArmR" },
-	boss = { "BossBody", "BossLegL", "BossLegR", "BossArmL", "BossArmR" },
+	rifle = soldier("Rifle"), shotgun = soldier("Shotgun"), machinegun = soldier("MachineGun"),
+	enemy = limbs("Grunt", FIVE),
+	boss = limbs("Brute", { "body", "legL", "legR", "armL", "armR", "key" }),
+	king = limbs("Brute", ROLES),
 }
-local ROLES = { "body", "legL", "legR", "armL", "armR" }
-local SOLDIER = { legL = V(-0.29, 1.1, 0), legR = V(0.29, 1.1, 0) }
+local SOLDIER = { legL = V(-0.29, 1.05, 0), legR = V(0.29, 1.05, 0), arms = V(0, 1.8, 0) }
+local BRUTE = { legL = V(-0.5, 1.1, 0), legR = V(0.5, 1.1, 0), armL = V(-1.2, 2.14, 0), armR = V(1.2, 2.14, 0) }
 local PIVOTS: { [string]: any } = {
 	rifle = SOLDIER, shotgun = SOLDIER, machinegun = SOLDIER,
-	enemy = { legL = V(-0.3, 1.1, 0), legR = V(0.3, 1.1, 0), armL = V(-0.82, 1.98, 0.1), armR = V(0.82, 1.98, 0.1) },
-	boss = { legL = V(-0.44, 1.14, 0), legR = V(0.44, 1.14, 0), armL = V(-1.14, 2.14, 0), armR = V(1.14, 2.14, 0) },
+	enemy = { legL = V(-0.32, 0.9, 0), legR = V(0.32, 0.9, 0), armL = V(-0.76, 1.72, 0), armR = V(0.76, 1.72, 0) },
+	boss = BRUTE, king = BRUTE,
 }
-Units.SCALE = { enemy = 1.06, boss = 3.1 }
+local CROWD = { rifle = true, shotgun = true, machinegun = true, enemy = true }
+local KEY = C(0, 2.0, 0.75) * A(0.42, 0, 0) -- where the Brute's wind-up key sits
+Units.SCALE = { enemy = 1.12, boss = 2.75, king = 2.95 }
+Units.elite = false -- an elite stage's Brute wears a crown
 
 local pools: { [string]: { any } } = {}
 local parts: { BasePart }, frames: { CFrame } = {}, {}
@@ -37,19 +53,26 @@ Units.made = 0
 local function newRig(kind: string): any
 	local scale = Units.SCALE[kind] or 1
 	local rig: any = { kind = kind, pieces = {}, scale = scale, flash = 0 }
-	for i, name in KINDS[kind] do
+	local heavy = kind == "boss" or kind == "king"
+	for role, name in KINDS[kind] do
 		local p = Assets[name]:Clone()
 		local rest: CFrame = p:GetAttribute("Rest")
-		local role = ROLES[i]
 		local pivot = (PIVOTS[kind][role] or Vector3.zero) * scale
 		p.Size *= scale
-		p.CastShadow = kind == "boss"
+		p.CastShadow = heavy
 		p.CFrame = HIDDEN
 		p.Parent = folder
-		rig.pieces[i] = { part = p, role = role, pivot = C(pivot), rest = C(-pivot) * (rest.Rotation + rest.Position * scale) }
+		table.insert(rig.pieces, { part = p, role = role, pivot = C(pivot), rest = C(-pivot) * (rest.Rotation + rest.Position * scale) })
+		if role == "body" then
+			rig.body = p
+			if CROWD[kind] then
+				-- No two castings are quite the same shade; a crowd stays a crowd of toys.
+				local k = 0.84 + math.random() * 0.16
+				p.Color = Color3.new(k, k, k)
+			end
+		end
 	end
-	rig.body = rig.pieces[1].part
-	if kind ~= "boss" then
+	if not heavy then
 		-- A soft disc instead of a real shadow: a crowd of real ones halves the frame rate.
 		local disc = Instance.new("Part")
 		disc.Name = "Shadow"
@@ -87,7 +110,7 @@ end
 function Units.give(rig: any)
 	if rig.flash > 0 then
 		rig.flash = 0
-		rig.body.UsePartColor = false
+		rig.body.Material = Enum.Material.SmoothPlastic
 	end
 	for _, piece in rig.pieces do
 		table.insert(parts, piece.part)
@@ -101,15 +124,20 @@ function Units.give(rig: any)
 	table.insert(pool, rig)
 end
 
--- swing: leg angle, bob: body height, tilt: extra body rotation, reach: arm sway, lift: both arms up
-local function pose(rig: any, root: CFrame, swing: number, bob: number, tilt: CFrame, reach: number, lift: number?)
+-- swing: leg angle, bob: body height, tilt: extra body rotation, reach: arm sway, lift: both arms up,
+-- wind: how far the Brute's key has turned
+local function pose(rig: any, root: CFrame, swing: number, bob: number, tilt: CFrame, reach: number, lift: number?, wind: number?)
 	local n = #parts
 	local up = lift or 0
 	for i, piece in rig.pieces do
 		local role = piece.role
 		local cf
-		if role == "body" then
+		if role == "body" or role == "crown" then
 			cf = root * C(0, bob, 0) * tilt * piece.rest
+		elseif role == "arms" then
+			cf = root * C(0, bob, 0) * tilt * piece.pivot * A(reach, 0, 0) * piece.rest
+		elseif role == "key" then
+			cf = root * C(0, bob, 0) * tilt * (KEY.Rotation + KEY.Position * rig.scale) * A(0, wind or 0, 0) * piece.rest
 		elseif role == "legL" then
 			cf = root * piece.pivot * A(swing, 0, 0) * piece.rest
 		elseif role == "legR" then
@@ -129,8 +157,7 @@ end
 
 local function flash(rig: any, duration: number)
 	if rig.flash <= 0 then
-		rig.body.Color = WHITE
-		rig.body.UsePartColor = true
+		rig.body.Material = Enum.Material.Neon -- the plastic lights up from inside
 	end
 	rig.flash = duration
 end
@@ -140,7 +167,7 @@ local function cool(rig: any, dt: number)
 	if rig.flash > 0 then
 		rig.flash -= dt
 		if rig.flash <= 0 then
-			rig.body.UsePartColor = false
+			rig.body.Material = Enum.Material.SmoothPlastic
 		end
 	end
 end
@@ -151,10 +178,13 @@ local weapon = "rifle"
 local falling: { any } = {}
 local MAX_FALLING = 26
 Units.squad = squad
+Units.escort = 0 -- 0 without a tank, 1 once it has taken its place
+Units.ROOM = 24 -- places in the middle that the tank takes up
 
 local function slot(i: number): (number, number)
 	-- A sunflower spiral packs any count evenly, and joining or leaving moves nobody else.
-	local r = 0.72 * math.sqrt(i - 0.5)
+	-- With a tank in the middle, the infantry forms up around it.
+	local r = 0.72 * math.sqrt(i - 0.5 + Units.ROOM * Units.escort)
 	local a = i * 2.399963
 	return r * math.cos(a), r * math.sin(a)
 end
@@ -232,7 +262,7 @@ function Units.muzzles(root: CFrame, count: number): { Vector3 }
 	local out = {}
 	for _ = 1, math.min(count, #squad) do
 		local s = squad[math.random(#squad)]
-		table.insert(out, (root * C(s.x + 0.2, 1.75, s.z - 2.1)).Position)
+		table.insert(out, (root * C(s.x + 0.2, 1.8, s.z - 2.9)).Position)
 	end
 	return out
 end
@@ -256,14 +286,68 @@ function Units.drawSquad(root: CFrame, dt: number, lean: number, mode: string, c
 			local t = clock * 9 + s.phase
 			bob = math.max(0, math.sin(t)) * 0.9
 			swing = math.sin(t) * 0.3
-			tilt = A(0.25, 0, 0)
+			tilt = A(0.1, 0, math.sin(t * 0.5) * 0.08)
 		else
 			bob = math.sin(clock * 2.4 + s.phase) * 0.03
 			tilt = A(s.kick * 0.1, 0, 0)
 		end
 		local drop = (1 - s.grow) ^ 2 * 5
 		local ground = if mode == "cheer" then bob else 0
-		pose(s.rig, root * C(s.x, drop + ground, s.z + s.kick * 0.12) * A(0, 0, -lean), swing, if mode == "cheer" then 0 else bob, tilt, 0)
+		local aim = if mode == "cheer" then 0.42 + math.sin(clock * 9 + s.phase) * 0.3 elseif mode == "run" then math.sin(clock * 13 + s.phase) * 0.05 + s.kick * 0.2 else s.kick * 0.2
+		pose(s.rig, root * C(s.x, drop + ground, s.z + s.kick * 0.12) * A(0, 0, -lean), swing, if mode == "cheer" then 0 else bob, tilt, aim)
+	end
+end
+
+------------------------------------------------------------------------- tank
+-- One support tank. It rolls in from behind and takes the middle of the formation.
+local TANK = 0.9
+local MOUNT, BREECH = V(0, 2.1, 0.1) * TANK, V(0, 2.78, -1.6) * TANK
+local tank: any = nil
+function Units.setTank(on: boolean, instant: boolean?)
+	if on and not tank then
+		tank = { time = if instant then 9 else 0, kick = 0, aim = 0 }
+		for _, name in { "TankHull", "TankTurret", "TankGun" } do
+			local p = Assets[name]:Clone()
+			local rest: CFrame = p:GetAttribute("Rest")
+			p.Size *= TANK
+			p.CastShadow, p.CFrame, p.Parent = true, HIDDEN, folder
+			tank[name] = { part = p, rest = rest.Rotation + rest.Position * TANK }
+		end
+	elseif not on and tank then
+		for _, name in { "TankHull", "TankTurret", "TankGun" } do
+			tank[name].part:Destroy()
+		end
+		tank, Units.escort = nil, 0
+	end
+end
+
+function Units.fireTank()
+	if tank then
+		tank.kick = 1
+	end
+end
+
+function Units.tankMuzzle(root: CFrame): Vector3
+	return (root * C(0, 2.78 * TANK, -4.1 * TANK)).Position
+end
+
+-- aim: sideways angle of the turret toward its target
+function Units.drawTank(root: CFrame, dt: number, moving: boolean, clock: number, aim: number)
+	if not tank then
+		return
+	end
+	tank.time += dt
+	tank.kick = math.max(0, tank.kick - dt * 3.2)
+	tank.aim += (aim - tank.aim) * (1 - math.exp(-7 * dt))
+	Units.escort = math.min(1, tank.time / 0.7)
+	local arrive = 1 - math.min(1, tank.time / 0.9)
+	local rumble = if moving then math.sin(clock * 31) * 0.035 else 0
+	local hull = root * C(0, rumble, arrive ^ 2 * 24 + tank.kick * 0.25) * A(tank.kick * 0.07 + math.sin(clock * 9) * (if moving then 0.012 else 0), 0, 0)
+	local turret = hull * C(MOUNT) * A(0, tank.aim, 0) * C(-MOUNT)
+	local gun = turret * C(0, 0, tank.kick ^ 2 * 0.9)
+	for name, cf in { TankHull = hull, TankTurret = turret, TankGun = gun } do
+		table.insert(parts, tank[name].part)
+		table.insert(frames, cf * tank[name].rest)
 	end
 end
 
@@ -329,7 +413,7 @@ function Units.drawEnemies(list: { any }, alpha: number, dt: number, clock: numb
 		end
 		local view = enemies[e.id]
 		if not view then
-			local kind = if e.boss then "boss" else "enemy"
+			local kind = if not e.boss then "enemy" elseif Units.elite then "king" else "boss"
 			view = { rig = Units.take(kind), phase = (e.id * 1.7) % 6.28, x = e.x, z = e.z, age = 0, push = 0, seen = 0 }
 			enemies[e.id] = view
 		end
@@ -367,7 +451,7 @@ function Units.drawEnemies(list: { any }, alpha: number, dt: number, clock: numb
 		cool(view.rig, dt)
 		local rise = math.min(1, view.age * 3)
 		local root = C(x, (rise - 1) * 3 * view.rig.scale, -z - view.push * (if e.boss then 0.2 else 0.5)) * A(0, math.pi + math.sin(t * 0.5) * 0.08, 0)
-		pose(view.rig, root, math.sin(t) * amount, math.abs(math.cos(t)) * 0.16 * view.rig.scale * amount, A(view.push * (if e.boss then 0.05 else 0.28) + lean, 0, roll), math.sin(t) * 0.22 * amount, lift)
+		pose(view.rig, root, math.sin(t) * amount, math.abs(math.cos(t)) * 0.16 * view.rig.scale * amount, A(view.push * (if e.boss then 0.05 else 0.28) + lean, 0, roll), math.sin(t) * 0.22 * amount, lift, clock * (if e.state == "warn" then 14 elseif e.state == "stun" then 0.4 else 2.2))
 	end
 	for id, view in enemies do
 		if view.seen ~= clock then
@@ -391,7 +475,13 @@ function Units.hitEnemy(id: number)
 	local view = enemies[id]
 	if view then
 		view.push = 1
-		flash(view.rig, 0.07)
+		-- The Brute is hit all the time: he blinks now and then instead of glowing throughout.
+		if view.rig.kind == "enemy" then
+			flash(view.rig, 0.07)
+		elseif os.clock() - (view.blink or 0) > 0.22 then
+			view.blink = os.clock()
+			flash(view.rig, 0.045)
+		end
 	end
 end
 

@@ -10,6 +10,10 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 ReplicatedStorage:WaitForChild("Assets"):WaitForChild("Scenery")
+local toys = ReplicatedStorage:WaitForChild("Toy")
+while #toys:GetChildren() < (toys:GetAttribute("Count") or 0) do
+	task.wait()
+end
 local Places = require(Shared:WaitForChild("Places"))
 local Rules = require(Shared:WaitForChild("Rules"))
 local Stage = require(Shared:WaitForChild("Stage"))
@@ -341,7 +345,9 @@ local function begin()
 		goal, lean, lastX, holding = 0, 0, 0, false
 		World.start(run.stage)
 		Props.start(layout)
+		Units.elite = layout.elite == true
 		Units.setWeapon(run.weapon)
+		Units.setTank(false)
 		Units.setCount(run.army, true)
 		Effects.setWeapon(run.weapon)
 		Menus.show(false, false)
@@ -503,7 +509,7 @@ end
 
 -------------------------------------------------------------------------- frame
 local function leaderZ(): number
-	return math.sqrt(math.min(#Units.squad, Rules.MAX_VISIBLE)) * 0.72 + 1.1
+	return math.sqrt(math.min(#Units.squad, Rules.MAX_VISIBLE) + Units.ROOM * Units.escort) * 0.72 + 1.1
 end
 
 local function drawCamera(x: number, z: number)
@@ -523,10 +529,12 @@ local function drawResult(dt: number)
 	if tall() then
 		far *= 1.55
 	end
-	local eye = V(math.sin(a) * far, 3.4 + far * 0.22, -math.cos(a) * far)
+	-- Everyone turns around, so the room is behind them in the picture.
+	local eye = V(-math.sin(a) * far, 3.4 + far * 0.22, math.cos(a) * far)
 	camera.CFrame = CFrame.lookAt(eye, V(0, 0.4 - far * 0.13, 0))
-	Units.drawSquad(C(), dt, 0, if shownWin then "cheer" else "aim", clock)
-	Leader.draw(C(0, 0, -leaderZ() - 1.6), if shownWin then "cheer" else "aim")
+	local back = CFrame.Angles(0, math.pi, 0)
+	Units.drawSquad(back, dt, 0, if shownWin then "cheer" else "aim", clock)
+	Leader.draw(back * C(0, 0, -leaderZ() - 1.6), if shownWin then "cheer" else "aim")
 end
 
 local function stepStage(dt: number)
@@ -563,6 +571,26 @@ local function stepStage(dt: number)
 	end
 end
 
+-- V0.3 art sample only: shows the support tank in a playtest. It deals no damage yet.
+local nextShell = 0
+local function previewTank(root: CFrame, dt: number)
+	if workspace:GetAttribute("ToyTank") and sim.z > 70 then
+		Units.setTank(true)
+	end
+	local target = sim.bossEntity
+	for _, e in sim.enemies do
+		if not target and e.hp > 0 and e.z - sim.z < 70 then
+			target = e
+		end
+	end
+	if target and Units.escort >= 1 and clock > nextShell and sim.status ~= "win" and sim.status ~= "lose" then
+		nextShell = clock + 2.4
+		Units.fireTank()
+		Effects.shell(Units.tankMuzzle(root), at(target.x, 1, target.z))
+	end
+	Units.drawTank(root, dt, sim.status == "run", clock, if target then math.atan2(sim.x - target.x, math.max(8, target.z - sim.z)) else 0)
+end
+
 local function drawStage(dt: number)
 	local slow = dt
 	if mode == "over" then
@@ -583,6 +611,7 @@ local function drawStage(dt: number)
 	Units.drawSquad(root, slow, lean, stance, clock)
 	local lost = sim.status == "lose"
 	Leader.draw(root * C(0, 0, -leaderZ()) * CFrame.Angles(0, 0, -lean), if lost then "down" else stance, if lost then over else 0)
+	previewTank(root, slow)
 	Units.drawEnemies(sim.enemies, 1 - late / TICK, slow, clock, sim.z)
 	Units.drawFalling(slow)
 	debug.profileend()
@@ -591,7 +620,7 @@ local function drawStage(dt: number)
 	Effects.update(slow, V(x, 0, -z))
 	debug.profileend()
 	debug.profilebegin("SR props")
-	Props.update(z, dt)
+	Props.update(z, dt, x)
 	World.update(z)
 	debug.profileend()
 	drawCamera(x, z)

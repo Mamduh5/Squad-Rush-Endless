@@ -27,19 +27,26 @@ local function buildPlay()
 	local top = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(400, 52), BackgroundTransparency = 1 }, play)
 	ui.top = top
 	ui.stageText = Ui.text(top, "", 25, { Name = "Stage", Size = UDim2.new(1, 0, 0, 26) }, 2.5)
-	local bar, fill = Ui.bar(top, { Position = UDim2.fromOffset(0, 32), Size = UDim2.new(1, 0, 0, 15) }, Ui.BLUE)
-	ui.progress = fill
-	local skull = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.9, 0.5), Size = UDim2.fromOffset(20, 20), Rotation = 45, BackgroundColor3 = Ui.PURPLE }, bar)
-	Ui.border(skull, 2.5)
+	local bar, fill
+	bar, fill = Ui.bar(top, { Position = UDim2.fromOffset(0, 32), Size = UDim2.new(1, 0, 0, 15) }, Ui.BLUE)
+	ui.progress, ui.road = fill, bar
+	-- A soldier marches along the bar toward the Brute waiting at its end.
+	ui.marcher = Ui.icon(bar, "Helmet", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.03, 0.4), Size = UDim2.fromOffset(40, 40), ZIndex = 3 })
+	Ui.icon(bar, "Brute", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.93, 0.4), Size = UDim2.fromOffset(44, 44), ZIndex = 2 })
 
-	ui.boss = make("Frame", { Name = "Boss", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 68), Size = UDim2.fromOffset(520, 44), BackgroundTransparency = 1, Visible = false }, play)
+	ui.boss = make("Frame", { Name = "Boss", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 40), Size = UDim2.fromOffset(520, 44), BackgroundTransparency = 1, Visible = false }, play)
 	ui.bossName = Ui.text(ui.boss, "BRUTE", 22, { Size = UDim2.new(1, 0, 0, 22), TextColor3 = Color3.fromRGB(232, 190, 255) }, 2.5)
 	local _, bossFill = Ui.bar(ui.boss, { Position = UDim2.fromOffset(0, 25), Size = UDim2.new(1, 0, 0, 19) }, Ui.PURPLE)
 	ui.bossBar = bossFill
 
 	-- This stage only: coins shot loose, and power from crates.
 	ui.lootPill, ui.loot = Ui.pill(play, "Coin", Ui.GOLD, { Name = "Loot", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 12), Size = UDim2.fromOffset(140, 42) })
-	ui.power = make("TextLabel", { Name = "Power", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -16), Size = UDim2.fromOffset(236, 58), BackgroundTransparency = 0.15, BackgroundColor3 = Ui.INK, TextSize = 18, RichText = true }, play)
+	ui.power = make("TextLabel", { Name = "Power", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -16), Size = UDim2.fromOffset(268, 62), BackgroundTransparency = 0.06, BackgroundColor3 = Ui.PANEL, TextSize = 18, RichText = true, TextXAlignment = Enum.TextXAlignment.Left }, play)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 84) }, ui.power)
+	ui.guns = {}
+	for name, icon in { rifle = "GunRifle", shotgun = "GunShotgun", machinegun = "GunMachineGun" } do
+		ui.guns[name] = Ui.icon(ui.power, icon, { Position = UDim2.fromOffset(-80, -6), Size = UDim2.fromOffset(74, 74), Visible = false }, 1.15)
+	end
 	Ui.round(ui.power, 14)
 	ui.powerEdge = Ui.border(ui.power, 3, Ui.INK)
 
@@ -47,11 +54,12 @@ local function buildPlay()
 	ui.retreat = out
 	outFace.Text, outFace.TextSize = "Retreat", 18
 
-	ui.hint = make("TextLabel", { Name = "Hint", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 70), Size = UDim2.fromOffset(600, 40), BackgroundTransparency = 0.1, BackgroundColor3 = Ui.INK, TextScaled = true, Visible = false }, play)
+	ui.hint = make("TextLabel", { Name = "Hint", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 70), Size = UDim2.fromOffset(600, 40), BackgroundTransparency = 0, BackgroundColor3 = Ui.PAPER, TextColor3 = Ui.INK, TextScaled = true, Visible = false }, play)
 	make("UITextSizeConstraint", { MaxTextSize = 23 }, ui.hint)
 	make("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }, ui.hint)
-	Ui.round(ui.hint, 16)
-	ui.alarm = Ui.text(play, "", 46, { Name = "Alarm", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(700, 74), RichText = true, Visible = false }, 4)
+	Ui.round(ui.hint, 10)
+	Ui.border(ui.hint, 3)
+	ui.alarm = Ui.text(play, "", 46, { Name = "Alarm", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.44), Size = UDim2.fromOffset(700, 74), RichText = true, Visible = false }, 4)
 end
 
 local function goalCard(parent: Instance, index: number, title: string, icon: string): any
@@ -123,7 +131,7 @@ function Hud.fit(tall: boolean)
 	ui.lootPill.Position = UDim2.new(1, -16, 0, if tall then 58 else 12)
 	ui.lootPill.Size = UDim2.fromOffset(if tall then 126 else 140, 42)
 	ui.boss.Size = UDim2.fromOffset(if tall then 440 else 520, 44)
-	ui.boss.Position = UDim2.new(0.5, 0, 0, if tall then 116 else 68)
+	ui.boss.Position = UDim2.new(0.5, 0, 0, if tall then 96 else 40)
 	ui.retreat.Position = if tall then UDim2.new(1, -120, 1, -66) else UDim2.fromOffset(16, 62)
 	ui.hint.Size = UDim2.fromOffset(if tall then 500 else 600, 40)
 	ui.sheet.Size = UDim2.fromOffset(if tall then 516 else 660, 256)
@@ -151,9 +159,12 @@ function Hud.showPlay(run: any, elite: boolean, coinBoost: number)
 	ui.play.Visible = true
 	ui.stageText.Text = (if elite then "ELITE " else "") .. `STAGE {F(run.stage)}`
 	ui.stageText.TextColor3 = if elite then Ui.GOLD else Ui.WHITE
-	ui.boss.Visible, ui.hint.Visible, ui.alarm.Visible = false, false, false
+	ui.boss.Visible, ui.hint.Visible, ui.alarm.Visible, ui.road.Visible = false, false, false, true
 	ui.bossName.Text = if elite then "ELITE BRUTE" else "BRUTE"
 	ui.count.gui.Enabled = true
+	for name, icon in ui.guns do
+		icon.Visible = name == run.weapon
+	end
 	ui.weapon, ui.coinBoost = Rules.WEAPONS[run.weapon].name, coinBoost
 	ui.powerEdge.Color = Ui.INK
 	ui.stage = run.stage
@@ -176,13 +187,15 @@ function Hud.update(sim: any, position: Vector3)
 		lastArmy = sim.army
 		ui.count.text.Text = F(sim.army)
 	end
-	ui.progress.Size = UDim2.fromScale(math.clamp(sim:progress(), 0.03, 1), 1)
+	local far = math.clamp(sim:progress(), 0.03, 1)
+	ui.progress.Size = UDim2.fromScale(far, 1)
+	ui.marcher.Position = UDim2.fromScale(far, 0.4)
 	local loot = math.floor(Rules.lootCoins(ui.stage, sim.loot) * ui.coinBoost + 0.5)
 	if loot ~= lastLoot then
 		lastLoot = loot
 		ui.loot.Text = "+" .. F(loot)
 	end
-	local power = if sim.boost > 1.001 then `{ui.weapon}\n<font color="#FFB43C">+{math.floor((sim.boost - 1) * 100 + 0.5)}% power this stage</font>` else `{ui.weapon}\n<font color="#BECCF0">No power crates yet</font>`
+	local power = if sim.boost > 1.001 then `{ui.weapon}\n<font color="#FFB43C">+{math.floor((sim.boost - 1) * 100 + 0.5)}% power this stage</font>` else `{ui.weapon}\n<font color="#D6F0C8">No power crates yet</font>`
 	if power ~= lastPower then
 		if lastPower ~= "" then
 			Ui.pop(ui.power)
@@ -193,7 +206,7 @@ function Hud.update(sim: any, position: Vector3)
 	end
 	local boss = sim.bossEntity
 	if boss then
-		ui.boss.Visible = true
+		ui.boss.Visible, ui.road.Visible = true, false -- one bar at a time
 		ui.bossBar.Size = UDim2.fromScale(math.clamp(boss.hp / boss.max, 0, 1), 1)
 		ui.bossBar.BackgroundColor3 = if boss.state == "stun" then Ui.GOLD else Ui.PURPLE
 	end

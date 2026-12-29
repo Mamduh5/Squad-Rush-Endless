@@ -2,6 +2,11 @@
 
 ## Status
 
+**V0.3, "Toy Army", is at its art checkpoint (branch `v0.3`): waiting for the owner's decision on the style.** A playable art sample exists: soldier, five weapons, support tank, Grunt, Brute with elite crown, bedroom battlefield, gates, crates, HUD, and one section of the headquarters (`Workspace.ToyHQ`, not connected to the working lobby).
+- Only for show so far: the tank (deals no damage; appears in a playtest only with `workspace:SetAttribute("ToyTank", true)`), Sniper and Rocket Launcher (models only), the prices and labels in the headquarters.
+- The 65 models are mesh assets in the owner's account, built by `tools/toy/` (`bake`, then `publish`) and listed in `tools/toy/assets.luau`. `tools/toy/restore.luau` rebuilds `ReplicatedStorage.Toy` from that list. The place itself has **not** been saved with this work; its newest saved version is still V0.2.
+- Seen in fixture playtests, one run each: stages 9 and 12 won, elite 10 (rifle) and elite 15 (machine gun) lost, no script errors, 41 to 52 fps.
+
 **V0.2, "The Roblox Experience Update", is published for private testing.** The owner published it on 2026-12-29 as place version 41, and the same day version 44, which fixes the second Brute (below). Roblox's record shows the experience as **private**.
 
 - The owner played V0.1 on a physical phone on 2026-12-29: technically accepted, but it felt like a browser game inside Roblox. V0.2 answers that. **The owner then played the published V0.2 on a physical phone the same day and reports that it worked.** Phone model, frame rate and session length were not recorded.

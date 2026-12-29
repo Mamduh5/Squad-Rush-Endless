@@ -8,14 +8,17 @@ local Props = {}
 local V, C = Vector3.new, CFrame.new
 local rgb = Color3.fromRGB
 local AHEAD, BEHIND = 135, 14
+local GLASS = 0.42
+local CHOOSE = 62 -- from here on the row shows which gate the squad will take
 
 local folder = Instance.new("Folder")
 folder.Name = "Props"
 Props.root = folder
 local FONT = Font.new("rbxasset://fonts/families/FredokaOne.json")
 
-local GOOD, GOOD_GLASS = rgb(48, 142, 255), rgb(88, 176, 255)
-local BAD, BAD_GLASS = rgb(232, 60, 66), rgb(255, 104, 96)
+local GOOD, GOOD_GLASS = rgb(44, 138, 255), rgb(96, 184, 255)
+local BAD, BAD_GLASS = rgb(238, 54, 62), rgb(255, 112, 104)
+local CREAM = rgb(255, 246, 222)
 
 local live: { [string]: any } = {}
 local layout: any
@@ -56,13 +59,17 @@ local function buildRow(index: number, row: any)
 		local frame, glass = if good then GOOD else BAD, if good then GOOD_GLASS else BAD_GLASS
 		local width, height = g.half * 2 - 0.5, 6.4
 		local at = C(g.x, 0, -row.z)
-		local pane = part(V(width - 0.6, height, 0.25), at * C(0, height / 2 + 0.2, 0), glass, Enum.Material.SmoothPlastic, m)
-		pane.Transparency = 0.42
+		-- Toy posts, a clear plastic pane and a striped bar across the top.
+		local pane = part(V(width - 0.9, height, 0.25), at * C(0, height / 2 + 0.2, 0), glass, Enum.Material.SmoothPlastic, m)
+		pane.Transparency = GLASS
 		for _, side in { -1, 1 } do
-			part(V(0.55, height + 0.9, 0.7), at * C(side * (width / 2 - 0.25), height / 2 + 0.4, 0), frame, Enum.Material.SmoothPlastic, m)
+			World.toy(if good then "GatePostGood" else "GatePostBad", at * C(side * (width / 2 - 0.3), 0, 0), 0.92, m)
 		end
-		part(V(width, 0.75, 0.85), at * C(0, height + 0.75, 0), frame, Enum.Material.SmoothPlastic, m)
-		part(V(width, 0.05, 2.6), at * C(0, 0.05, 1.4), frame, Enum.Material.Neon, m).Transparency = 0.45
+		part(V(width - 0.5, 0.8, 0.8), at * C(0, height + 0.35, 0), frame, Enum.Material.SmoothPlastic, m)
+		part(V(width - 0.5, 0.22, 0.86), at * C(0, height + 0.35, 0), CREAM, Enum.Material.SmoothPlastic, m)
+		-- The lit carpet in front grows under the gate the squad is heading for.
+		local mat = part(V(width - 0.6, 0.05, 2.6), at * C(0, 0.06, 1.4), frame, Enum.Material.Neon, m)
+		mat.Transparency = 0.45
 		local gui = Instance.new("SurfaceGui")
 		gui.Face = Enum.NormalId.Back
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -72,7 +79,7 @@ local function buildRow(index: number, row: any)
 		gui.Parent = pane
 		local t = label(gui, Rules.gateText(g.op, g.value), Color3.new(1, 1, 1), if good then rgb(14, 56, 130) else rgb(116, 16, 26), 4)
 		t.Size, t.Position = UDim2.fromScale(0.94, 0.86), UDim2.fromScale(0.03, 0.07)
-		view.gates[i] = pane
+		view.gates[i] = { pane = pane, mat = mat, x = g.x, half = g.half, width = width - 0.6, glow = 0, text = t }
 	end
 	m.Parent = folder
 	return view
@@ -84,20 +91,18 @@ local REWARD = {
 }
 
 local function buildCrate(index: number, crate: any)
-	local m = World.model("Crate")
+	local m = Instance.new("Model")
 	m.Name = "Crate" .. index
-	m:ScaleTo(0.86)
-	local center = m:GetBoundingBox().Position
-	m:PivotTo(m:GetPivot() + V(crate.x, 2.15, -crate.z) - center)
+	local mesh = World.toy(if crate.reward == "army" then "CrateArmy" else "CrateFire", C(crate.x, 0, -crate.z) * CFrame.Angles(0, math.pi, 0), 0.98, m)
+	mesh.CastShadow = true
+	m.PrimaryPart = mesh
 	local style = REWARD[crate.reward]
 	-- A coloured pad and band say what is inside from far away.
 	local pad = part(V(5.4, 0.08, 5.4), C(crate.x, 0.05, -crate.z), style[1], Enum.Material.Neon, m)
 	pad.Transparency = 0.35
-	local mesh = m:FindFirstChildWhichIsA("MeshPart", true) :: MeshPart
-	mesh.Color = style[1]
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromScale(7.5, 4.4)
-	gui.StudsOffsetWorldSpace = V(0, 4.6, 0)
+	gui.StudsOffsetWorldSpace = V(0, 5.6, 0)
 	gui.LightInfluence = 0
 	gui.AlwaysOnTop = false
 	gui.Adornee = mesh
@@ -115,20 +120,16 @@ local function buildCrate(index: number, crate: any)
 	fill.Parent = back
 	Instance.new("UICorner", fill).CornerRadius = UDim.new(0.5, 0)
 	m.Parent = folder
-	return { model = m, z = crate.z, fill = fill, mesh = mesh, base = m:GetPivot(), kick = 0, color = style[1] }
+	return { model = m, z = crate.z, fill = fill, mesh = mesh, base = m:GetPivot(), kick = 0 }
 end
 
 local function buildHazard(index: number, h: any)
 	local m = Instance.new("Model")
 	m.Name = "Barricade" .. index
 	local count = math.max(1, math.round(h.half * 2 / 4.4))
-	local scale = h.half * 2 / count / 4.565
+	local scale = h.half * 2 / count / 4.6
 	for i = 1, count do
-		local b = World.model("Barricade")
-		b:ScaleTo(scale * 1.02)
-		local box = b:GetBoundingBox().Position
-		b:PivotTo(b:GetPivot() + V(h.x - h.half + (i - 0.5) * h.half * 2 / count, b:GetExtentsSize().Y / 2 - 0.05, -h.z) - box)
-		b.Parent = m
+		World.toy("Barricade", C(h.x - h.half + (i - 0.5) * h.half * 2 / count, 0, -h.z) * CFrame.Angles(0, math.pi, 0), scale, m).CastShadow = true
 	end
 	local warn = part(V(h.half * 2, 0.06, 4.4), C(h.x, 0.05, -h.z + 1), rgb(255, 84, 60), Enum.Material.Neon, m)
 	warn.Transparency = 0.55
@@ -176,7 +177,7 @@ function Props.gateTaken(row: number, gate: number)
 	end
 end
 
-function Props.update(z: number, dt: number)
+function Props.update(z: number, dt: number, x: number)
 	if layout then
 		for kind, build in BUILD do
 			local list = layout[kind]
@@ -190,13 +191,25 @@ function Props.update(z: number, dt: number)
 	for key, view in live do
 		if view.kick and view.kick > 0 then
 			view.kick = math.max(0, view.kick - dt * 8)
-			view.mesh.Color = view.color:Lerp(Color3.new(1, 1, 1), view.kick * 0.8)
+			view.mesh.Material = if view.kick > 0.55 then Enum.Material.Neon else Enum.Material.SmoothPlastic
 			view.model:PivotTo(view.base * C(0, view.kick * 0.12, -view.kick * 0.3))
+		end
+		if view.gates and not view.taken and view.z - z < CHOOSE and view.z > z then
+			for _, g in view.gates do
+				local on = math.abs(x - g.x) <= g.half
+				g.glow += ((if on then 1 else 0) - g.glow) * (1 - math.exp(-16 * dt))
+				g.pane.Transparency = GLASS + 0.26 - 0.44 * g.glow
+				g.text.TextTransparency = 0.35 * (1 - g.glow)
+				local long = 2.6 + 9 * g.glow
+				g.mat.Size = V(g.width, 0.05, long)
+				g.mat.CFrame = C(g.x, 0.06, -view.z + 0.1 + long / 2)
+				g.mat.Transparency = 0.7 - 0.45 * g.glow
+			end
 		end
 		if view.taken then
 			view.time += dt * 5
-			local pane = view.gates[view.taken]
-			pane.Transparency = 0.42 + 0.58 * math.min(1, view.time)
+			local pane = view.gates[view.taken].pane
+			pane.Transparency = GLASS + 0.58 * math.min(1, view.time)
 			pane.Size += V(dt * 8, dt * 8, 0)
 			if view.time > 1 then
 				pane:ClearAllChildren()

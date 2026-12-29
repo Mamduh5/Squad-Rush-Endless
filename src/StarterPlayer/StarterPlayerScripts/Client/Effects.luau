@@ -15,9 +15,9 @@ local TRACERS = 110
 local tracers: { BasePart }, frames: { CFrame } = {}, {}
 local shown = 0
 local STYLE = {
-	rifle = { V(0.28, 0.28, 4.6), rgb(120, 214, 255) },
-	shotgun = { V(0.42, 0.42, 1.5), rgb(255, 150, 60) },
-	machinegun = { V(0.22, 0.22, 3.4), rgb(190, 255, 110) },
+	rifle = { V(0.3, 0.3, 3.4), rgb(255, 150, 40) },
+	shotgun = { V(0.5, 0.5, 0.9), rgb(255, 84, 70) },
+	machinegun = { V(0.24, 0.24, 2.4), rgb(255, 224, 70) },
 }
 
 function Effects.setWeapon(name: string)
@@ -77,6 +77,8 @@ local function emit(set: Emitter, position: Vector3, amount: number)
 	set.emitters[i]:Emit(amount)
 end
 
+-- Defeated wind-ups burst into red plastic and brass springs, never into anything alive.
+local SPRINGS = ColorSequence.new({ ColorSequenceKeypoint.new(0, rgb(255, 84, 66)), ColorSequenceKeypoint.new(0.5, rgb(255, 204, 64)), ColorSequenceKeypoint.new(1, rgb(200, 206, 220)) })
 local muzzle: Emitter, spark: Emitter, puff: Emitter, goo: Emitter, chips: Emitter, stars: Emitter, blast: Emitter, rubble: Emitter
 
 ------------------------------------------------------------ floating numbers
@@ -126,7 +128,7 @@ end
 
 ------------------------------------------------------------- danger zones
 -- The Brute's warning: a red strip on the road that fills until the blow lands, then
--- broken road bursts out of the same strip. What is painted is exactly what hits.
+-- building bricks burst out of the same strip. What is painted is exactly what hits.
 local strips: { any } = {}
 local rocks: { any } = {}
 local danger: any = nil
@@ -139,6 +141,7 @@ local function flat(color: Color3, material: Enum.Material): Part
 	return p
 end
 
+local BRICKS = { rgb(238, 66, 60), rgb(255, 206, 52), rgb(58, 146, 246), rgb(98, 200, 84), rgb(240, 196, 132) }
 local function makeDanger()
 	for i = 1, 2 do
 		strips[i] = { back = flat(rgb(255, 60, 50), Enum.Material.Neon), fill = flat(rgb(255, 40, 30), Enum.Material.Neon), left = flat(rgb(255, 235, 120), Enum.Material.Neon), right = flat(rgb(255, 235, 120), Enum.Material.Neon) }
@@ -146,7 +149,7 @@ local function makeDanger()
 		strips[i].back.Transparency, strips[i].fill.Transparency = 0.72, 0.35
 	end
 	for i = 1, 14 do
-		rocks[i] = { part = flat(if i % 3 == 0 then rgb(120, 124, 140) else rgb(78, 82, 96), Enum.Material.Slate), time = 9 }
+		rocks[i] = { part = flat(BRICKS[i % #BRICKS + 1], Enum.Material.SmoothPlastic), time = 9 }
 	end
 end
 
@@ -170,7 +173,7 @@ function Effects.slam(lanes: { number }, half: number, bossZ: number, squadZ: nu
 			local along = (i - 0.5) / per
 			local z = bossZ - 6 + (squadZ - 4 - bossZ + 6) * along
 			local size = 1.6 + math.random() * 1.8
-			r.part.Size = V(size, size * 1.7, size)
+			r.part.Size = V(size, size, size)
 			r.at = C(lane + (math.random() * 2 - 1) * (half - 1), 0, -z) * CFrame.Angles(math.random() - 0.5, math.random() * 6, math.random() - 0.5)
 			r.time, r.size = -along * 0.12, size
 		end
@@ -265,7 +268,7 @@ function Effects.init()
 		Lifetime = NumberRange.new(0.12, 0.26), Speed = NumberRange.new(9, 20), SpreadAngle = Vector2.new(180, 180), Drag = 5,
 	})
 	goo = makeEmitter(10, {
-		Texture = "rbxasset://textures/particles/SquareParticle.png", Color = ColorSequence.new(rgb(168, 232, 92), rgb(98, 160, 52)), Size = sequence(0.6, 0.45, 0),
+		Texture = "rbxasset://textures/particles/SquareParticle.png", Color = SPRINGS, Size = sequence(0.62, 0.5, 0),
 		Lifetime = NumberRange.new(0.35, 0.6), Speed = NumberRange.new(9, 19), SpreadAngle = Vector2.new(70, 70), Acceleration = V(0, -50, 0),
 		Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-300, 300), LightInfluence = 0.4,
 	})
@@ -279,7 +282,7 @@ function Effects.init()
 		Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-400, 400), LightInfluence = 0.6,
 	})
 	rubble = makeEmitter(8, {
-		Texture = square, Color = ColorSequence.new(rgb(150, 154, 172), rgb(84, 88, 104)), Size = sequence(0.7, 0.5, 0),
+		Texture = square, Color = ColorSequence.new(rgb(255, 236, 190), rgb(222, 168, 104)), Size = sequence(0.7, 0.5, 0),
 		Lifetime = NumberRange.new(0.35, 0.6), Speed = NumberRange.new(10, 22), SpreadAngle = Vector2.new(60, 60), Acceleration = V(0, -60, 0),
 		Rotation = NumberRange.new(0, 360), LightInfluence = 0.7,
 	})
@@ -294,8 +297,8 @@ function Effects.init()
 	makeLabels()
 	makeDanger()
 	for i = 1, 12 do
-		local c = game.ReplicatedStorage.Assets.Coin:Clone()
-		c.Size *= 0.62
+		local c = game.ReplicatedStorage:WaitForChild("Toy"):WaitForChild("Coin"):Clone()
+		c.Size *= 0.8
 		c.CastShadow, c.CFrame = false, HIDDEN
 		c.Parent = folder
 		coins[i] = { part = c, time = 9 }
@@ -333,6 +336,33 @@ function Effects.crash(p: Vector3)
 	emit(puff, p, 6)
 end
 
+-- One big arcing shell and a round burst where it lands.
+local shell: any = nil
+function Effects.shell(from: Vector3, to: Vector3)
+	if not shell then
+		shell = { part = flat(rgb(255, 142, 40), Enum.Material.SmoothPlastic) }
+		shell.part.Shape, shell.part.Size = Enum.PartType.Ball, V(1.5, 1.5, 1.5)
+	end
+	shell.from, shell.to, shell.time = from, to, 0
+	emit(muzzle, from, 4)
+	emit(puff, from, 5)
+end
+local function drawShell(dt: number)
+	if shell and shell.time < 1 then
+		shell.time += dt / 0.42
+		local t = shell.time
+		if t >= 1 then
+			shell.part.CFrame = HIDDEN
+			emit(blast, shell.to, 14)
+			emit(puff, shell.to, 8)
+			emit(chips, shell.to, 12)
+			Effects.bump(0.35)
+		else
+			shell.part.CFrame = C(shell.from:Lerp(shell.to, t) + V(0, math.sin(t * math.pi) * 4, 0))
+		end
+	end
+end
+
 function Effects.join(p: Vector3)
 	emit(stars, p, 24)
 end
@@ -343,6 +373,7 @@ end
 
 function Effects.update(dt: number, squad: Vector3)
 	drawDanger(dt)
+	drawShell(dt)
 	drawCoins(dt, squad)
 	Effects.shake = math.max(0, Effects.shake - dt * 2.6)
 	for _, l in labels do

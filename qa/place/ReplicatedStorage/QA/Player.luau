@@ -30,7 +30,7 @@ task.spawn(function()
 	while workspace:GetAttribute("QAToken") == token do
 		local brutes = 0
 		for _, p in workspace.Units:GetChildren() do
-			if p.Name == "BossBody" and p.Position.Y > -60 then brutes += 1 end
+			if p.Name == "BruteBody" and p.Position.Y > -60 then brutes += 1 end
 		end
 		if brutes > 1 then problems += 1 note(`PROBLEM {brutes} Brutes on the road`) break end
 		task.wait(0.2)
@@ -178,7 +178,7 @@ local function decide(state)
 		end
 	end
 	for _, u in units:GetChildren() do
-		if (u.Name == "EnemyBody" or u.Name == "BossBody") and u.Position.Y > 0.5 and u.Position.Y < 9 then
+		if (u.Name == "GruntBody" or u.Name == "BruteBody") and u.Position.Y > 0.5 and u.Position.Y < 9 then
 			local d = z - u.Position.Z
 			if d > 0 and d < near then goal, near = u.Position.X, d end
 		end
