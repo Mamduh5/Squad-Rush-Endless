@@ -4,7 +4,7 @@
 
 **V0.2, "The Roblox Experience Update", is published for private testing.** The owner published it on 2026-12-29 as place version 41, and the same day version 44, which fixes the second Brute (below). Roblox's record shows the experience as **private**.
 
-- The owner played V0.1 on a physical phone on 2026-12-29: technically accepted, but it felt like a browser game inside Roblox. V0.2 answers that. **V0.2 has not run on a physical phone.**
+- The owner played V0.1 on a physical phone on 2026-12-29: technically accepted, but it felt like a browser game inside Roblox. V0.2 answers that. **The owner then played the published V0.2 on a physical phone the same day and reports that it worked.** Phone model, frame rate and session length were not recorded.
 - Place `112856657506415`, universe `10796733910`. Restoring: `AGENTS.md`, "Recovery".
 
 ## Checkpoints
@@ -40,7 +40,7 @@ Simulated careers on earned coins up to stage 40 (bots, not people):
 
 ## Known limitations
 
-- Confirmed by the owner in the published game (2026-12-29): progress survives leaving and rejoining, and the Top 100 shows the right name, picture and best stage (with the owner's own entry; a long list has not been seen live). Not confirmed yet: V0.2 on a phone, two real players in the published game, and real purchase receipts, which ran only against in-memory stores.
+- Confirmed by the owner in the published game (2026-12-29): progress survives leaving and rejoining, and the Top 100 shows the right name, picture and best stage (with the owner's own entry; a long list has not been seen live). Not confirmed yet: two real players in the published game, and real purchase receipts, which ran only against in-memory stores.
 - Gem packs are not on sale; the products do not exist yet (`AGENTS.md`, "Monetization"). No real purchase has been made.
 - The lobby music was chosen by its description and has not been heard by anyone here.
 - All balance numbers come from bots. Elite 10 is a steep wall for a rifle without extra upgrades.
@@ -63,4 +63,4 @@ Simulated careers on earned coins up to stage 40 (bots, not people):
 
 ## Next
 
-Owner: play the published build on a phone, ideally with a second person, and decide on gem products and prices.
+Owner: play the published build with a second person, say whether elite 10 motivates or frustrates, and decide on gem products and prices.
