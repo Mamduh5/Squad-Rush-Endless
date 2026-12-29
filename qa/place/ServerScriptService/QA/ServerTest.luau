@@ -349,6 +349,20 @@ function T.toys(check)
 	end
 	check("the army's size does not change the tank", power[1] ~= nil and power[1] == power[2])
 
+	-- The avatar runs ahead of the squad. Swerving once it is through a gate must not change the choice.
+	local kept = true
+	for _, army in { 5, 45, 300 } do
+		for _, tank in { false, true } do
+			local l = Stage.generate(1, 0)
+			l.enemies, l.crates, l.hazards = {}, {}, {}
+			l.rows = { { z = 160, gates = { { op = "-", value = 3, x = -6, half = 6 }, { op = "+", value = 6, x = 6, half = 6 } } } }
+			local t = Sim.new({ layout = l, army = army, ratio = 1, weapon = "rifle", tank = tank })
+			while t.z < 170 do t:step(if t.z + Rules.lead(t.army, t.tank ~= nil) < 160.4 then 2 else -8) end
+			kept = kept and t.army == army + 6 and (t.tank ~= nil) == tank
+		end
+	end
+	check("the gate the avatar runs through is the one that counts", kept)
+
 	-- Roles by stage.
 	local early, roles = true, {}
 	for stage = 1, 30 do

@@ -26,8 +26,8 @@ Rules.ENEMIES = {
 -- a shell's strength follows the stage and the player's weapon damage, not the army.
 Rules.TANK = {
 	name = "Support Tank", blurb = "Joins every stage", detail = "One tank rolls in early in every stage and shells whole packs. Yours forever. Gates never change it.",
-	price = 1500, at = 0.22, -- coins; share of the road
-	interval = 2.4, flight = 0.5, range = 74, splash = 5.5, dps = 0.8, -- like a weapon's dps, for everything in the splash
+	price = 900, at = 0.22, -- coins; share of the road
+	interval = 1.8, flight = 0.5, range = 74, splash = 6.5, dps = 1, -- like a weapon's dps, for everything in the splash
 }
 
 -- The Brute stops at a distance and slams lanes of the road. Dodging one stuns him.
@@ -134,6 +134,13 @@ end
 -- Bigger squads fire wider volleys. The damage of a volley does not depend on this.
 function Rules.barrels(weapon: Weapon, army: number): number
 	return math.min(army, weapon.barrels + math.floor(math.min(army, Rules.MAX_VISIBLE) / 11 * weapon.grow))
+end
+
+-- How far ahead of the squad's centre the player's avatar runs. Gates count for the avatar, so
+-- the client must draw it exactly here. room: what the tank takes up, in soldiers.
+Rules.TANK_ROOM = 24
+function Rules.lead(army: number, tank: boolean): number
+	return math.sqrt(math.min(army, Rules.MAX_VISIBLE) + (if tank then Rules.TANK_ROOM else 0)) * 0.72 + 1.1
 end
 
 -- Half of the formation's width, from the number of soldiers actually drawn.

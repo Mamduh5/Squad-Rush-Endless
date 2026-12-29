@@ -9,6 +9,7 @@ local link = Instance.new("RemoteEvent")
 link.Name, link.Parent = "QALink", game.ReplicatedStorage
 local lines, failed, ready, answers = {}, 0, {}, {}
 local function note(line) table.insert(lines, line) workspace:SetAttribute("QADuo", table.concat(lines, "\n")) end
+local Places = require(game.ReplicatedStorage.Shared.Places)
 local function check(name, good, detail)
 	if not good then failed += 1 end
 	note((if good then "ok   " else "FAIL ") .. name .. (if detail then "  [" .. tostring(detail) .. "]" else ""))
@@ -48,10 +49,27 @@ task.spawn(function()
 	link:FireClient(b, "walk", "upgrades")
 	task.wait(7)
 	note(`A {look(a).body} | B {look(b).body}`)
-	local seen, back = look(a), look(b)
+	-- The server's positions decide. A background window runs at a few frames a second, and Roblox may then
+	-- leave its avatar some studs short on the other screen until it moves again; that gap is printed.
+	local pads = { [a] = Places.PADS[3].at, [b] = Places.PADS[6].at }
+	local function gap(p, x, z) return (Vector2.new(x, z) - Vector2.new(pads[p].X, pads[p].Z)).Magnitude end
+	local function real(p)
+		local r = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+		return if r then gap(p, r.Position.X, r.Position.Z) else 999
+	end
+	local function shown(p, at)
+		local x, _, z = (at or "999,0,999"):match("(-?%d+),(-?%d+),(-?%d+)")
+		return gap(p, tonumber(x), tonumber(z))
+	end
+	local seen, back
+	local arrived = untilTrue(30, function()
+		seen, back = look(a), look(b)
+		return shown(b, seen.otherAt) < 12 and shown(a, back.otherAt) < 12 and (seen.soldiersByOther or 0) > 0 and (back.soldiersByOther or 0) > 0
+	end)
+	check("both stand on their pads", real(a) < 3 and real(b) < 3, string.format("%.1f and %.1f studs from the middle", real(a), real(b)))
 	check("A sees B's avatar and squad", (seen.soldiersByOther or 0) > 0 and seen.tags:find("+", 1, true), `{seen.tags} at {seen.otherAt}, {seen.soldiersByOther} soldiers`)
 	check("B sees A's avatar and squad", (back.soldiersByOther or 0) > 0 and back.tags:find("+", 1, true), `{back.tags} at {back.otherAt}, {back.soldiersByOther} soldiers`)
-	check("both walked to their pads", (seen.otherAt or ""):find("^[23]") and (back.otherAt or ""):find("^%-[23]"), `{back.otherAt} and {seen.otherAt}`)
+	check("each sees the other where they stand", arrived, string.format("%.1f and %.1f studs off", shown(a, back.otherAt), shown(b, seen.otherAt)))
 	if args == "walk" then return Service:EndTest(table.concat(lines, "\n")) end
 	workspace:SetAttribute("QADuoStep", "lobby")
 	task.wait(1)
@@ -71,7 +89,9 @@ task.spawn(function()
 	task.wait(3.5)
 	local lost, during = look(b), a:GetAttribute("Fighting")
 	check("B sees a defeat", lost.head == "DEFEATED", `{lost.head} {lost.sub} coins {lost.coins}`)
-	check("A keeps fighting after B's defeat", during == 1 or a:GetAttribute("Best") >= 1, during)
+	-- In a slow background window A may already have won or lost their own stage by now.
+	local mine = look(a)
+	check("B's defeat did not end A's fight", during == 1 or mine.head == "VICTORY!" or (mine.head == "DEFEATED" and mine.sub:find("stage 1%.")), `{during} {mine.screen} {mine.head} {mine.sub}`)
 	link:FireClient(b, "play", { press = { "Home" } })
 	untilTrue(100, function() return a:GetAttribute("Fighting") == 0 end)
 	task.wait(4)

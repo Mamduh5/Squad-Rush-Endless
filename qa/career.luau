@@ -1,5 +1,5 @@
 -- Whole careers on earned coins, headless (Edit). Compares ways to upgrade and skill levels.
--- Args: { to = 40, budget = 50, runs = { { "label", skill, plan, boosts }, ... } }
+-- Args: { to = 40, budget = 50, tank = { dps = 1.2 }, runs = { { "label", skill, plan, boosts }, ... } }
 -- plan is a list of what to save for, in order ("shotgun", "machinegun", "sniper", "rocket",
 -- "tank"); between those the player buys the cheaper upgrade. "none": never buys. "army": only
 -- soldiers. A goal is saved for once damage is within one level of the stage.
@@ -7,6 +7,7 @@ local args = ... or {}
 local shared = game.ReplicatedStorage.Shared:Clone()
 local Rules, Stage = require(shared.Rules), require(shared.Stage)
 Stage.POLITE = false
+for k, v in args.tank or {} do (Rules.TANK :: any)[k] = v end -- try other tank numbers
 local out, started = {}, os.clock()
 local share = (args.budget or 50) / #args.runs
 for index, run in args.runs do

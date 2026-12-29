@@ -430,9 +430,9 @@ end
 
 local function crossRoad(self: any)
 	local layout = self.layout
-	-- Each row resolves exactly once, for the squad's centre.
+	-- Each row resolves exactly once, when the player's avatar runs through it.
 	local row = layout.rows[self.nextRow]
-	if row and self.z >= row.z then
+	if row and self.z + Rules.lead(self.army, self.tank ~= nil) >= row.z then
 		local index = self.nextRow
 		self.nextRow += 1
 		for g, gate in row.gates do

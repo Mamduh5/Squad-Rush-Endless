@@ -188,7 +188,7 @@ local falling: { any } = {}
 local MAX_FALLING = 26
 Units.squad = squad
 Units.escort = 0 -- 0 without a tank, 1 once it has taken its place
-Units.ROOM = 24 -- places in the middle that the tank takes up
+Units.ROOM = Rules.TANK_ROOM -- places in the middle that the tank takes up
 
 local function slot(i: number): (number, number)
 	-- A sunflower spiral packs any count evenly, and joining or leaving moves nobody else.

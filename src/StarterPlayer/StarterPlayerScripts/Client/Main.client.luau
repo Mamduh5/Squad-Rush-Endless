@@ -564,7 +564,9 @@ end
 
 -------------------------------------------------------------------------- frame
 local function leaderZ(): number
-	return math.sqrt(math.min(#Units.squad, Rules.MAX_VISIBLE) + Units.ROOM * Units.escort) * 0.72 + 1.1
+	-- The same distance as in the rules, but the tank's room opens up gradually.
+	local n = #Units.squad
+	return Rules.lead(n, false) + (Rules.lead(n, true) - Rules.lead(n, false)) * Units.escort
 end
 
 local function drawCamera(x: number, z: number)
