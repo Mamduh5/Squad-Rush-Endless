@@ -2,7 +2,7 @@
 
 ## Status
 
-**V0.3, "Toy Army", is a release candidate, saved as place version 65 and not published.** Branch `v0.3`, tag `v0.3-rc`, models in `models/v0.3-models.rbxm`. The experience is still private and players still get V0.2 (place version 44). The owner approved the art style on 2026-12-29 and asked for the rest to be built without further art questions.
+**V0.3, "Toy Army", is published privately as place version 65.** Checked in Roblox's record on 2026-12-30: version 65 is the published one and the experience is still PRIVATE. Branch `v0.3`, tag `v0.3-rc`, models in `models/v0.3-models.rbxm`. The owner approved the art style on 2026-12-29 and asked for the rest to be built without further art questions.
 
 - Place `112856657506415`, universe `10796733910`. Restoring: `AGENTS.md`, "Recovery".
 - **V0.3 has not been played on a physical phone, nor by any person.** The owner played V0.1 and V0.2 on a phone on 2026-12-29; V0.2 worked but did not motivate them to continue. That is what V0.3 answers.
@@ -16,7 +16,7 @@ Everything visible is new: toy soldiers, five toy weapons, tank, wind-up enemies
 1. Tag `v0.1`: accepted prototype; `models/v0.1-assets.rbxm`
 2. Tag `v0.2`: published as place version 44; `models/v0.2-models.rbxm`
 3. `35165b8` art sample, `eeadb80` rules, `90830ba` headquarters and all visuals, `e7f9f29` gate and tank fixes
-4. Tag `v0.3-rc`
+4. Tag `v0.3-rc`: published as place version 65
 
 ## Verified in V0.3 (all in Studio)
 
@@ -52,7 +52,7 @@ Stage wins with everything at the expected level (stages 1 to 43, good and avera
 - One battlefield look with changing colours. The lobby is quiet with one player.
 - When a player's device draws only a few frames a second, others may see that avatar some studs short of where it stopped, until it moves again. The server has the right place. Our code does not move other avatars; probably Roblox's replication.
 - Frame rate in a full window is about the same as V0.2, not better.
-- **Going back to V0.2 after publishing V0.3:** saves written by V0.3 (schema 3) are not understood by V0.2. It leaves them untouched, but those players could not save until V0.3 returns.
+- **Going back to V0.2 now that V0.3 is published:** saves written by V0.3 (schema 3) are not understood by V0.2. It leaves them untouched, but those players could not save until V0.3 returns.
 - Gem packs are not on sale; the products do not exist (`AGENTS.md`, "Monetization"). No real purchase was ever made. Two real players in the published game are not confirmed yet.
 - Four or five superseded "Toy ..." meshes remain unused in the owner's account.
 
@@ -72,4 +72,4 @@ Stage wins with everything at the expected level (stages 1 to 43, good and avera
 
 ## Next
 
-Owner: publish the release candidate privately and play it on the phone. Later: gem products and prices, a session with a second person.
+Owner: play the published V0.3 on the phone. Later: gem products and prices, a session with a second person.
