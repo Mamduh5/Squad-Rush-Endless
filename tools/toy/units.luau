@@ -103,6 +103,77 @@ function U.GruntLeg(b, s)
 	b:box(C(s * 0.34, 0.06, -0.12), V(0.6, 0.12, 0.92), 0.04, INK)
 end
 
+------------------------------------------------------------- wind-up runner
+-- A clockwork mouse, all ears and sneakers: low, long and always leaning into the sprint.
+local MOUSE, MOUSE2, EAR, SHOE = rgb(244, 74, 160), rgb(176, 30, 112), rgb(255, 196, 222), rgb(255, 214, 60)
+function U.RunnerBody(b)
+	b:ball(C(0, 1.06, 0.12) * A(0.1, 0, 0), V(0.6, 0.56, 0.98), MOUSE, 14)
+	b:lathe(C(0, 1.06, 0.12) * A(0.1, 0, 0) * FWD, { { 0.6, -0.1 }, { 0.64, -0.06 }, { 0.64, 0.06 }, { 0.6, 0.1 } }, 14, PLATE, { warp = function(q) return V(q.X, q.Y, q.Z * 0.94) end }) -- the seam of the tin
+	b:ball(C(0, 1.14, -0.82), V(0.5, 0.46, 0.56), MOUSE, 12)
+	b:lathe(C(0, 1.08, -1.16) * A(0.06, 0, 0) * FWD, { { 0.34, 0 }, { 0.22, 0.32 }, { 0.1, 0.46 }, { 0, 0.48 } }, 10, EAR)
+	b:ball(C(0, 1.1, -1.66), 0.15, INK, 8)
+	for _, s in { -1, 1 } do
+		b:lathe(C(s * 0.52, 1.68, -0.56) * A(0.16, -s * 0.32, -s * 0.24) * FWD, { { 0.4, -0.08 }, { 0.5, -0.02 }, { 0.5, 0.06 }, { 0.42, 0.1, EAR, true }, { 0.36, 0.05 } }, 14, MOUSE2)
+		b:ball(C(s * 0.23, 1.32, -1.2), V(0.15, 0.19, 0.09), EYE, 8, { glow = true })
+		b:ball(C(s * 0.2, 1.31, -1.285), V(0.07, 0.1, 0.03), INK, 6, { glow = true })
+		b:box(C(s * 0.25, 1.52, -1.18) * A(0.2, 0, s * 0.5), V(0.36, 0.1, 0.12), 0.03, MOUSE2)
+		b:box(C(s * 0.065, 0.86, -1.4), V(0.11, 0.2, 0.07), 0.02, CREAM)
+		for i = -1, 1 do b:limb(V(s * 0.16, 1.06 + i * 0.03, -1.44), V(s * 0.62, 1.1 + i * 0.16, -1.3), 0.025, 0.02, INK, 4) end
+	end
+	local tail = {}
+	for i = 0, 10 do local k = i / 10 table.insert(tail, V(math.sin(k * 5) * 0.18, 1.05 + k * k * 0.9, 1.0 + k * 0.95)) end
+	b:wire(tail, 0.07, EAR, 6)
+	key(b, C(0, 1.42, 0.36) * A(0.3, 0, 0), 1.05, GOLD)
+end
+function U.RunnerLeg(b, s)
+	b:limb(V(s * 0.34, 0.74, 0.16), V(s * 0.36, 0.32, 0.02), 0.13, 0.1, INK, 7)
+	b:box(C(s * 0.37, 0.2, -0.14), V(0.4, 0.34, 0.78), 0.13, SHOE, { round = true })
+	b:box(C(s * 0.37, 0.06, -0.14), V(0.43, 0.12, 0.84), 0.04, CREAM)
+end
+
+--------------------------------------------------------------- walking safe
+-- The Heavy: a money box on legs. Its round door is a shield, and its eyes barely fit the slot.
+local STEEL, STEEL2, DOOR, RIVET = rgb(186, 48, 62), rgb(112, 24, 50), rgb(150, 164, 190), rgb(228, 234, 244)
+function U.HeavyBody(b)
+	b:box(C(0, 1.86, 0.08), V(2.34, 2.2, 1.5), 0.22, STEEL, { round = true })
+	b:box(C(0, 2.98, 0.08), V(1.9, 0.26, 1.2), 0.1, STEEL2)
+	b:box(C(0, 3.12, 0.08), V(0.7, 0.08, 0.16), 0.02, INK) -- coin slot
+	b:box(C(0, 0.84, 0.08), V(2.0, 0.24, 1.3), 0.08, STEEL2)
+	for _, x in { -1, 1 } do
+		b:box(C(x * 1.08, 1.86, -0.62), V(0.24, 2.28, 0.24), 0.07, STEEL2)
+		for _, y in { 0.98, 2.74 } do b:ball(C(x * 1.08, y, -0.76), 0.1, GOLD, 7) end
+		b:drum(C(x * 1.24, 2.22, 0.02) * A(0, 0, math.pi / 2), 0.42, 0.3, STEEL2, 12, 0.08)
+	end
+	-- The vault door with its wheel.
+	b:lathe(C(0, 1.62, -0.66) * FWD, { { 0.86, 0 }, { 0.9, 0.05 }, { 0.9, 0.2, RIVET, true }, { 0.76, 0.26, DOOR, true }, { 0.74, 0.18 }, { 0.3, 0.2 }, { 0.28, 0.32 }, { 0, 0.34 } }, 20, DOOR)
+	for i = 0, 7 do local a = i / 8 * math.pi * 2 b:ball(C(math.cos(a) * 0.83, 1.62 + math.sin(a) * 0.83, -0.9), 0.055, INK, 5) end
+	for i = 0, 2 do
+		local a = i / 3 * math.pi * 2 + 0.3
+		local d = V(math.sin(a), math.cos(a), 0)
+		b:limb(V(0, 1.62, -1.02), V(0, 1.62, -1.04) + d * 0.46, 0.06, 0.05, GOLD, 6) b:ball(C(V(0, 1.62, -1.04) + d * 0.48), 0.11, TIN, 7)
+	end
+	b:ball(C(0, 1.62, -1.03), 0.13, GOLD, 8)
+	-- Eyes in the dark above the door.
+	b:box(C(0, 2.68, -0.68), V(1.62, 0.36, 0.1), 0.05, INK)
+	for _, s in { -1, 1 } do
+		b:ball(C(s * 0.36, 2.68, -0.74), V(0.22, 0.14, 0.06), EYE, 8, { glow = true })
+		b:ball(C(s * 0.3, 2.67, -0.795), V(0.07, 0.1, 0.03), INK, 6, { glow = true })
+		b:box(C(s * 0.4, 2.86, -0.8) * A(0, 0, s * 0.34), V(0.82, 0.16, 0.16), 0.05, STEEL2)
+	end
+	key(b, C(0, 2.0, 0.84) * A(0.5, 0, 0), 1.5, GOLD)
+end
+function U.HeavyArm(b, s)
+	b:limb(V(s * 1.34, 2.2, 0), V(s * 1.5, 1.5, -0.26), 0.24, 0.24, INK, 9)
+	b:drum(C(s * 1.5, 1.4, -0.32) * A(0.5, 0, 0), 0.36, 0.26, GOLD, 12, 0.07)
+	b:box(C(s * 1.5, 1.06, -0.52) * A(0.5, 0, 0), V(0.74, 0.68, 0.74), 0.2, STEEL, { round = true })
+	for i = -1, 1 do b:box(C(s * 1.5 + i * 0.23, 0.98, -0.94) * A(0.5, 0, 0), V(0.2, 0.44, 0.22), 0.07, STEEL2) end
+end
+function U.HeavyLeg(b, s)
+	b:drum(C(s * 0.58, 0.62, 0.05), 0.32, 0.5, INK, 10, 0.05)
+	b:box(C(s * 0.6, 0.24, -0.08), V(0.94, 0.48, 1.24), 0.16, STEEL2, { round = true })
+	b:box(C(s * 0.6, 0.08, -0.7), V(0.7, 0.16, 0.12), 0.04, RIVET)
+end
+
 -------------------------------------------------------------------- brute
 -- A giant wind-up gorilla. Boxing gloves announce exactly what he is about to do.
 local FUR, FUR2, SKIN, GLOVE, GLOVE2 = rgb(112, 72, 196), rgb(66, 38, 132), rgb(190, 156, 246), rgb(240, 40, 44), rgb(170, 16, 34)

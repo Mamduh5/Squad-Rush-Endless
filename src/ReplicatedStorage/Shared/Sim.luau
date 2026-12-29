@@ -9,15 +9,15 @@ local Sim = {}
 Sim.__index = Sim
 
 export type Enemy = {
-	id: number, x: number, z: number, hp: number, max: number, bite: number,
+	id: number, x: number, z: number, hp: number, max: number, bite: number, role: string, speed: number, drift: number,
 	radius: number, boss: boolean, offset: number, top: number,
-	state: string, clock: number, attacks: number, lanes: { number }, half: number, tell: number,
+	state: string, clock: number, attacks: number, slams: number, chain: number, lanes: { number }, half: number, tell: number,
 }
 export type Event = { kind: string, [string]: any }
 
 local HALF = Rules.ROAD_HALF
 
--- setup: { layout, army, ratio, weapon }
+-- setup: { layout, army, ratio, weapon, tank }
 function Sim.new(setup: any, dt: number?)
 	local layout = setup.layout
 	local self = setmetatable({}, Sim)
@@ -49,6 +49,10 @@ function Sim.new(setup: any, dt: number?)
 	for i, h in layout.hazards do
 		self.hazards[i] = { id = i, x = h.x, z = h.z, half = h.half, bite = h.bite, hit = false }
 	end
+	self.support = setup.tank == true -- owns a tank; it arrives at layout.tankAt
+	self.tank = nil :: any
+	self.shell = nil :: any
+	self.mark = 1
 	self.bullets = {} :: { any }
 	self.shot = 0
 	self.rng = Rng.new(layout.seed, 77)
@@ -92,33 +96,85 @@ local function lose(self: any, count: number, x: number, z: number, cause: strin
 end
 
 local function addEnemy(self: any, spec: any, z: number)
+	local role = Rules.ENEMIES[spec.role] or Rules.ENEMIES.grunt
 	local enemy: Enemy = {
+		role = if spec.boss then "boss" else spec.role, speed = role.speed, drift = role.drift,
 		id = spec.id, x = spec.x, z = z, hp = spec.hp, max = spec.hp, bite = spec.bite,
 		radius = spec.radius, boss = spec.boss == true, offset = spec.offset or 0, top = z,
-		state = "walk", clock = 0, attacks = 0, lanes = {}, half = 0, tell = 0, -- only the boss uses these
+		state = "walk", clock = 0, attacks = 0, slams = 0, chain = 0, lanes = {}, half = 0, tell = 0, -- only the boss uses these
 	}
 	table.insert(self.enemies, enemy)
 	return enemy
 end
 
-local function damage(self: any, enemy: Enemy, amount: number, x: number, z: number)
-	local weapon = self.weapon
+-- armor and push belong to whatever hit: the squad's weapon or the tank's shell.
+local function damage(self: any, enemy: Enemy, amount: number, x: number, z: number, armor: number, push: number)
 	if enemy.boss then
-		amount *= weapon.armor * (if enemy.state == "stun" then Rules.BOSS.exposed else 1)
-	elseif weapon.push > 0 then
-		enemy.z = math.min(enemy.top, enemy.z + weapon.push)
+		amount *= armor * (if enemy.state == "stun" then Rules.BOSS.exposed else 1)
+	elseif enemy.role == "heavy" then
+		amount *= armor
+	elseif push > 0 then
+		enemy.z = math.min(enemy.top, enemy.z + push)
 	end
 	enemy.hp -= amount
-	self:emit({ kind = "hit", id = enemy.id, x = x, z = z, boss = enemy.boss })
+	self:emit({ kind = "hit", id = enemy.id, x = x, z = z, boss = enemy.boss, role = enemy.role })
 	if enemy.hp <= 1e-9 then
 		self.kills += 1
 		if not enemy.boss then
 			self.loot = math.min(1, self.loot + enemy.max / self.layout.loot)
 		end
-		self:emit({ kind = "kill", id = enemy.id, x = enemy.x, z = enemy.z, boss = enemy.boss })
+		self:emit({ kind = "kill", id = enemy.id, x = enemy.x, z = enemy.z, boss = enemy.boss, role = enemy.role })
 		if enemy.boss then
 			self.status = "win"
+			-- His helpers wind down with him. Nothing is left standing after a victory.
+			for _, e in self.enemies do
+				if e.hp > 0 then
+					e.hp = 0
+					self:emit({ kind = "kill", id = e.id, x = e.x, z = e.z, boss = false, role = e.role, idle = true })
+				end
+			end
 			self:emit({ kind = "win" })
+		end
+	end
+end
+
+local function damageCrate(self: any, crate: any, amount: number, x: number)
+	crate.hp -= amount
+	self:emit({ kind = "crateHit", id = crate.id, x = x, z = crate.z - 1.8 })
+	if crate.hp <= 1e-9 then
+		crate.state = "broken"
+		if crate.reward == "army" then
+			self.army = math.min(Rules.MAX_ARMY, self.army + crate.value)
+			self.peak = math.max(self.peak, self.army)
+		else
+			self.boost += crate.value
+		end
+		self:emit({ kind = "crate", id = crate.id, x = crate.x, z = crate.z, reward = crate.reward, value = crate.value })
+	end
+end
+
+-- Hits every enemy and crate that touches the circle, each with the full amount.
+local function blast(self: any, x: number, z: number, radius: number, amount: number, armor: number, crates: boolean)
+	for _, e in self.enemies do
+		if e.hp > 0 then
+			local dx, dz, reach = e.x - x, e.z - z, radius + e.radius * 0.5
+			if dx * dx + dz * dz <= reach * reach then
+				damage(self, e, amount, e.x, e.z - e.radius * 0.6, armor, 0)
+				if self.status == "win" then
+					return
+				end
+			end
+		end
+	end
+	if crates then
+		for c = self.firstCrate or 1, #self.crates do
+			local crate = self.crates[c]
+			if crate.z - 2 > z + radius then
+				break
+			end
+			if crate.state == "up" and math.abs(crate.x - x) <= radius + 1.5 and math.abs(crate.z - z) <= radius + 1.5 then
+				damageCrate(self, crate, amount * armor, x)
+			end
 		end
 	end
 end
@@ -137,7 +193,7 @@ local function fire(self: any)
 			local fan = if weapon.pellets == 1 then 0 else ((p - 1) / (weapon.pellets - 1) * 2 - 1) * weapon.spread
 			table.insert(self.bullets, {
 				x = self.x + offset * width, z = self.z + 1.5, vx = fan + jitter,
-				left = weapon.range, damage = each, pierce = weapon.pierce, last = 0,
+				left = weapon.range, damage = each, pierce = weapon.pierce, last = 0, past = -math.huge,
 			})
 		end
 	end
@@ -145,8 +201,8 @@ local function fire(self: any)
 end
 
 local function moveBullets(self: any, dt: number)
-	local bullets, enemies, crates = self.bullets, self.enemies, self.crates
-	local travel = self.weapon.speed * dt
+	local bullets, enemies, crates, weapon = self.bullets, self.enemies, self.crates, self.weapon
+	local travel = weapon.speed * dt
 	local count = #bullets
 	local kept = 0
 	for i = 1, count do
@@ -156,13 +212,15 @@ local function moveBullets(self: any, dt: number)
 		b.x += b.vx * dt
 		b.left -= travel
 		local alive = b.left > 0 and math.abs(b.x) < HALF + 1
-		if alive then
-			-- Nearest thing crossed this step.
+		local again = alive
+		while again do
+			again = false
+			-- Nearest thing crossed this step. past keeps a piercing shot from turning back.
 			local best, bestZ, isCrate = nil, math.huge, false
-			local x, to = b.x, b.z
+			local x, to, past = b.x, b.z, b.past
 			for _, e in enemies do
 				local r = e.radius
-				if e.hp > 0 and e.id ~= b.last and e.z + r >= from and e.z - r <= to and math.abs(e.x - x) <= r + 0.35 and e.z < bestZ then
+				if e.hp > 0 and e.z < bestZ and e.id ~= b.last and e.z > past and e.z + r >= from and e.z - r <= to and math.abs(e.x - x) <= r + 0.35 then
 					best, bestZ = e, e.z
 				end
 			end
@@ -176,28 +234,26 @@ local function moveBullets(self: any, dt: number)
 				end
 			end
 			if best then
-				if isCrate then
-					best.hp -= b.damage * self.weapon.armor
-					self:emit({ kind = "crateHit", id = best.id, x = x, z = best.z - 1.8 })
+				if weapon.splash > 0 then
+					local z = bestZ - (if isCrate then 1.8 else best.radius * 0.6)
+					self:emit({ kind = "blast", x = x, z = z })
+					blast(self, x, z, weapon.splash, b.damage, weapon.armor, true)
 					alive = false
-					if best.hp <= 1e-9 then
-						best.state = "broken"
-						if best.reward == "army" then
-							self.army = math.min(Rules.MAX_ARMY, self.army + best.value)
-							self.peak = math.max(self.peak, self.army)
-						else
-							self.boost += best.value
-						end
-						self:emit({ kind = "crate", id = best.id, x = best.x, z = best.z, reward = best.reward, value = best.value })
-					end
+				elseif isCrate then
+					damageCrate(self, best, b.damage * weapon.armor, x)
+					alive = false
 				else
-					damage(self, best, b.damage, x, best.z - best.radius * 0.6)
+					b.last, b.past = best.id, bestZ
+					damage(self, best, b.damage, x, bestZ - best.radius * 0.6, weapon.armor, weapon.push)
 					if b.pierce > 0 then
 						b.pierce -= 1
-						b.last = best.id
+						again = true
 					else
 						alive = false
 					end
+				end
+				if self.status == "win" then
+					return
 				end
 			end
 		end
@@ -211,11 +267,87 @@ local function moveBullets(self: any, dt: number)
 	end
 end
 
+-- The tank keeps the squad's x. It aims where a shell does the most good.
+local function moveTank(self: any, dt: number)
+	local T, layout = Rules.TANK, self.layout
+	if not self.tank then
+		if self.support and self.z >= layout.tankAt then
+			self.tank = { reload = 1.2 }
+			self:emit({ kind = "tank" })
+		end
+		return
+	end
+	local shell = self.shell
+	if shell then
+		shell.time -= dt
+		if shell.target.hp > 0 then
+			shell.x, shell.z = shell.target.x, shell.target.z
+		end
+		if shell.time <= 0 then
+			self.shell = nil
+			self:emit({ kind = "tankHit", x = shell.x, z = shell.z })
+			blast(self, shell.x, shell.z, T.splash, shell.damage, 1, false)
+			if self.status == "win" then
+				return
+			end
+		end
+	end
+	self.tank.reload -= dt
+	if self.tank.reload <= 0 then
+		while layout.marks[self.mark + 1] and layout.marks[self.mark + 1].z <= self.z do
+			self.mark += 1
+		end
+		local amount = T.dps * T.interval * self.ratio * layout.marks[self.mark].power
+		local target, most = nil, 0
+		for _, e in self.enemies do
+			local ahead = e.z - self.z
+			if e.hp > 0 and ahead > 9 and ahead < T.range then
+				local good = 0
+				for _, o in self.enemies do
+					local dx, dz = o.x - e.x, o.z - e.z
+					if o.hp > 0 and dx * dx + dz * dz <= T.splash * T.splash then
+						good += math.min(o.hp, amount)
+					end
+				end
+				if good > most then
+					target, most = e, good
+				end
+			end
+		end
+		if target then
+			self.tank.reload = T.interval
+			self.shell = { time = T.flight, damage = amount, target = target, x = target.x, z = target.z }
+			local walk = if target.boss then 0 else target.speed * T.flight
+			self:emit({ kind = "tankFire", x = target.x, z = target.z - walk })
+		else
+			self.tank.reload = 0.25
+		end
+	end
+end
+
 local function moveBoss(self: any, e: Enemy, dt: number)
 	local B = Rules.BOSS
 	e.clock += dt
 	local function enter(state: string)
 		e.state, e.clock = state, 0
+	end
+	local function warn(move: string, tell: number)
+		-- Aim at where the squad stands now. Standing still is always wrong.
+		local x = self.x
+		if move == "twin" then
+			local mine = math.clamp(math.floor((x + HALF) / 8), 0, 2)
+			local other = (mine + 1 + self.rng:int(0, 1)) % 3
+			e.lanes, e.half = { mine * 8 - 8, other * 8 - 8 }, B.twin
+		elseif move == "wide" then
+			local side = if x > 0.5 then 1 elseif x < -0.5 then -1 else self.rng:sign()
+			e.lanes, e.half = { side * (HALF - B.wide) }, B.wide
+		else
+			e.lanes, e.half = { math.clamp(x, -HALF + B.lane, HALF - B.lane) }, B.lane
+		end
+		e.tell = tell
+		e.slams += 1
+		enter("warn")
+		self:emit({ kind = "bossWarn", lanes = e.lanes, half = e.half, time = tell, z = e.z })
 	end
 	if e.state == "walk" then
 		local stop = self.z + B.stand
@@ -227,19 +359,11 @@ local function moveBoss(self: any, e: Enemy, dt: number)
 	elseif e.state == "idle" then
 		e.x += math.clamp(self.x * 0.6 - e.x, -B.drift * dt, B.drift * dt)
 		if e.clock >= B.pause or e.attacks == 0 then
-			-- Aim at where the squad stands now. Standing still is always wrong.
+			local moves = self.layout.boss.moves
+			local move = if e.attacks >= B.patience then "twin" else moves[e.attacks % #moves + 1]
+			e.chain = if move == "double" then 1 else 0
+			warn(move, math.max(B.quick, (B.tell - 0.06 * e.attacks) * self.layout.boss.pace))
 			e.attacks += 1
-			local every = self.layout.boss.twin -- every nth attack covers two lanes
-			if (every > 0 and e.attacks % every == 0) or e.attacks > B.patience then
-				local mine = math.clamp(math.floor((self.x + HALF) / 8), 0, 2)
-				local other = (mine + 1 + self.rng:int(0, 1)) % 3
-				e.lanes, e.half = { mine * 8 - 8, other * 8 - 8 }, B.twin
-			else
-				e.lanes, e.half = { math.clamp(self.x, -HALF + B.lane, HALF - B.lane) }, B.lane
-			end
-			e.tell = math.max(B.quick, B.tell - 0.06 * (e.attacks - 1))
-			enter("warn")
-			self:emit({ kind = "bossWarn", lanes = e.lanes, half = e.half, time = e.tell, z = e.z })
 		end
 	elseif e.state == "warn" then
 		if e.clock >= e.tell then
@@ -249,11 +373,17 @@ local function moveBoss(self: any, e: Enemy, dt: number)
 					caught = true
 				end
 			end
-			self:emit({ kind = "bossSlam", lanes = e.lanes, half = e.half, z = e.z, caught = caught })
-			enter(if caught then "rest" else "stun")
+			local more = e.chain > 0 and not caught -- being hit ends the series
+			self:emit({ kind = "bossSlam", lanes = e.lanes, half = e.half, z = e.z, caught = caught, more = more })
+			enter(if caught then "rest" elseif more then "again" else "stun")
 			if caught then
 				lose(self, e.bite, self.x, self.z + 1, "boss")
 			end
+		end
+	elseif e.state == "again" then
+		if e.clock >= B.again then
+			e.chain -= 1
+			warn("single", math.max(B.brisk, e.tell * B.second))
 		end
 	elseif e.clock >= (if e.state == "stun" then B.stun else B.rest) then
 		enter("idle")
@@ -273,8 +403,8 @@ local function moveEnemies(self: any, dt: number)
 				moveBoss(self, e, dt)
 			else
 				if ahead < Rules.AGGRO then
-					e.z -= Rules.ENEMY_SPEED * dt
-					local drift = Rules.ENEMY_DRIFT * dt
+					e.z -= e.speed * dt
+					local drift = e.drift * dt
 					local goal = math.clamp(self.x + e.offset * (width + 0.5), -HALF + 1, HALF - 1)
 					e.x += math.clamp(goal - e.x, -drift, drift)
 				end
@@ -389,6 +519,9 @@ function Sim.step(self: any, goalX: number)
 		fire(self)
 	end
 	moveBullets(self, dt)
+	if self.status ~= "win" then
+		moveTank(self, dt)
+	end
 	if self.status == "win" then
 		return
 	end

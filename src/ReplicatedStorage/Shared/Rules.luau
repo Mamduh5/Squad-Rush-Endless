@@ -9,13 +9,25 @@ Rules.ADVANCE = 17 -- studs per second
 Rules.STEER = 46 -- maximum sideways studs per second
 Rules.SIGHT = 125 -- enemies enter the simulation this far ahead
 Rules.AGGRO = 95 -- and start running at this distance
-Rules.ENEMY_SPEED = 8
-Rules.ENEMY_DRIFT = 2.4
 Rules.MAX_VISIBLE = 45 -- rendered soldiers; the logical army has no such limit
 Rules.MAX_ENEMIES = 64 -- active enemies
 Rules.MAX_ARMY = 1e15
 Rules.MAX_STAGE = 1e12 -- see GAME.md, "Numerical range"
 Rules.MAX_SECONDS = 180
+
+-- hp and bite are shares: a pack's total strength is fixed first, then split by these.
+Rules.ENEMIES = {
+	grunt = { speed = 8, drift = 2.4, radius = 1.15, hp = 1, bite = 1 },
+	runner = { speed = 17, drift = 4.4, radius = 1, hp = 0.45, bite = 0.75 }, -- fast and fragile
+	heavy = { speed = 5.5, drift = 1.5, radius = 1.9, hp = 5, bite = 3 }, -- slow, soaks up fire
+} :: { [string]: { speed: number, drift: number, radius: number, hp: number, bite: number } }
+
+-- One support tank. It joins at the same share of every stage's road. Gates never touch it:
+-- a shell's strength follows the stage and the player's weapon damage, not the army.
+Rules.TANK = {
+	price = 1500, at = 0.22, -- coins; share of the road
+	interval = 2.4, flight = 0.5, range = 74, splash = 5.5, dps = 0.8, -- like a weapon's dps, for everything in the splash
+}
 
 -- The Brute stops at a distance and slams lanes of the road. Dodging one stuns him.
 Rules.BOSS = {
@@ -23,32 +35,59 @@ Rules.BOSS = {
 	pause = 1.1, tell = 1.25, quick = 0.8, -- seconds before a warning; warning length, first and shortest
 	rest = 0.9, stun = 1.8, exposed = 2, -- seconds after a hit; after a dodge; damage taken while stunned
 	patience = 7, -- after this many attacks every one covers two lanes
-	lane = 4, twin = 3.6, -- half widths of one lane, and of two lanes at once
+	lane = 4, twin = 3.6, wide = 6.4, -- half widths: one lane, each of two lanes, more than half the road
+	again = 0.35, second = 0.72, brisk = 0.75, -- a double slam: gap, share of the first warning, shortest
+}
+-- What he does in turn. single: one lane at the squad. twin: two lanes. wide: the squad's
+-- half of the road. double: a second slam where the squad went. from: first stage.
+Rules.ROUTINES = {
+	{ from = 1, moves = { "single" }, tip = "Leave the red lane before he slams!" },
+	{ from = 6, moves = { "single", "single", "twin" }, tip = "Two red lanes: find the safe one!" },
+	{ from = 8, moves = { "single", "wide" }, tip = "Wide slams: cross to the other side!" },
+	{ from = 11, moves = { "double", "single" }, tip = "Double slams: keep moving!" },
+	{ from = 16, moves = { "wide", "double", "twin" }, tip = "He knows every slam. Watch the red!" },
+}
+Rules.ELITE_ROUTINES = {
+	{ from = 1, moves = { "single", "twin" }, tip = "Two red lanes: find the safe one!" },
+	{ from = 10, moves = { "single", "twin", "wide" }, tip = "Wide slams: cross to the other side!" },
+	{ from = 15, moves = { "double", "twin", "wide" }, tip = "He knows every slam. Watch the red!" },
 }
 
 export type Weapon = {
 	name: string, blurb: string, detail: string, price: number, order: number,
 	interval: number, barrels: number, pellets: number, spread: number, jitter: number,
 	range: number, speed: number, dps: number, pierce: number, push: number, armor: number,
+	grow: number, splash: number,
 }
 
 -- dps is "reference seconds of fire per second" if every pellet lands. push: studs an
--- enemy is knocked back per hit. armor: damage multiplier against crates and the Brute.
+-- enemy is knocked back per hit. armor: damage multiplier against crates, Heavies and the
+-- Brute. grow: extra barrels of a big squad. splash: radius in which every enemy is hit.
 Rules.WEAPONS = {
 	rifle = {
-		name = "Rifle", blurb = "Longest reach", detail = "Accurate at long range. Hits first.", price = 0, order = 1,
-		interval = 0.2, barrels = 5, pellets = 1, spread = 0, jitter = 0,
+		name = "Rifle", blurb = "Good at everything", detail = "Steady and accurate at every range.", price = 0, order = 1,
+		interval = 0.2, barrels = 5, pellets = 1, spread = 0, jitter = 0, grow = 1, splash = 0,
 		range = 74, speed = 170, dps = 1, pierce = 0, push = 0, armor = 1,
 	},
 	shotgun = {
-		name = "Shotgun", blurb = "Breaks crowds", detail = "Wide blasts pierce and knock enemies back. Short range.", price = 300, order = 2,
-		interval = 0.5, barrels = 4, pellets = 5, spread = 20, jitter = 0,
-		range = 46, speed = 150, dps = 1.75, pierce = 1, push = 0.6, armor = 0.9,
+		name = "Shotgun", blurb = "Breaks crowds", detail = "Wide blasts go through two enemies and knock them back. Short range.", price = 300, order = 2,
+		interval = 0.5, barrels = 4, pellets = 5, spread = 20, jitter = 0, grow = 1, splash = 0,
+		range = 47, speed = 150, dps = 1.75, pierce = 1, push = 0.6, armor = 0.9,
 	},
 	machinegun = {
-		name = "Machine Gun", blurb = "Shreds armor", detail = "Rapid fire. +40% damage to crates and the Brute.", price = 1200, order = 3,
-		interval = 1 / 12, barrels = 4, pellets = 1, spread = 0, jitter = 4,
-		range = 60, speed = 160, dps = 1.6, pierce = 0, push = 0, armor = 1.4,
+		name = "Machine Gun", blurb = "Shreds armor", detail = "Never stops firing. +40% damage to crates, Heavies and the Brute.", price = 1000, order = 3,
+		interval = 1 / 12, barrels = 4, pellets = 1, spread = 0, jitter = 4, grow = 1, splash = 0,
+		range = 60, speed = 160, dps = 1.42, pierce = 0, push = 0, armor = 1.4,
+	},
+	sniper = {
+		name = "Sniper", blurb = "Hits a whole line", detail = "Longest range. Each shot goes through five enemies in a row. Slow.", price = 2200, order = 4,
+		interval = 0.9, barrels = 4, pellets = 1, spread = 0, jitter = 0, grow = 0.75, splash = 0,
+		range = 98, speed = 330, dps = 1.35, pierce = 4, push = 0, armor = 1.2,
+	},
+	rocket = {
+		name = "Rocket Launcher", blurb = "Blows up packs", detail = "Every rocket hits all enemies around it. Very slow, weak against one target.", price = 3600, order = 5,
+		interval = 1, barrels = 3, pellets = 1, spread = 0, jitter = 0, grow = 0.5, splash = 5.4,
+		range = 68, speed = 115, dps = 2.3, pierce = 0, push = 0, armor = 1,
 	},
 } :: { [string]: Weapon }
 
@@ -93,7 +132,7 @@ end
 
 -- Bigger squads fire wider volleys. The damage of a volley does not depend on this.
 function Rules.barrels(weapon: Weapon, army: number): number
-	return math.min(army, weapon.barrels + math.floor(math.min(army, Rules.MAX_VISIBLE) / 11))
+	return math.min(army, weapon.barrels + math.floor(math.min(army, Rules.MAX_VISIBLE) / 11 * weapon.grow))
 end
 
 -- Half of the formation's width, from the number of soldiers actually drawn.
@@ -172,7 +211,7 @@ function Rules.lootCoins(stage: number, loot: number): number
 end
 
 function Rules.winBonus(stage: number, survival: number): number
-	local base = 50 * Rules.stageScale(stage) * (Rules.isElite(stage) and 1.6 or 1)
+	local base = 75 * Rules.stageScale(stage) * (Rules.isElite(stage) and 1.6 or 1)
 	return math.floor(base * (0.8 + 0.4 * math.clamp(survival, 0, 1)) + 0.5)
 end
 

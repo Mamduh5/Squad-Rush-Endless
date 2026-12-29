@@ -67,8 +67,8 @@ function Bot.decide(self: any): number
 	-- Leave the lanes the Brute is about to slam, if noticed in time.
 	local boss = sim.bossEntity
 	if boss and boss.state == "warn" then
-		if self.seen ~= boss.attacks then
-			self.seen = boss.attacks
+		if self.seen ~= boss.slams then
+			self.seen = boss.slams
 			self.dodge = self.rng:chance(math.min(0.98, 0.3 + 0.7 * self.skill))
 		end
 		if self.dodge and boss.clock > 0.25 + 0.5 * (1 - self.skill) then

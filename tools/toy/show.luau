@@ -24,6 +24,12 @@ put({ "GruntBody", "GruntArmL", "GruntArmR", "GruntLegL", "GruntLegR" }, C(9, 0,
 put({ "BruteBody", "BruteArmL", "BruteArmR", "BruteLegL", "BruteLegR", "BruteCrown" }, C(18, 0, -604) * A(0, math.pi - 0.35, 0), 3)
 put({ "BruteKey" }, C(18, 0, -604) * A(0, math.pi - 0.35, 0) * C(0, 2.1 * 3, 0.75 * 3) * A(0.5, 0, 0), 3)
 put({ "TankHull", "TankTurret", "TankGun" }, C(-20, 0, -602) * A(0, math.pi - 0.55, 0))
+for i, turnBy in { math.pi - 0.45, math.pi + 0.6 } do
+	put({ "RunnerBody", "RunnerLegL", "RunnerLegR" }, C(5 + i * 3, 0, -594) * A(0, turnBy, 0), 1.2)
+	put({ "HeavyBody", "HeavyArmL", "HeavyArmR", "HeavyLegL", "HeavyLegR" }, C(-13 + i * 4.4, 0, -592) * A(0, turnBy, 0), 1.35)
+end
+for i, n in { "Tent", "Chest", "Board" } do put({ n }, C(-52 + i * 20, 0, -616) * A(0, math.pi - 0.25, 0)) end
+put({ "Gem" }, C(3, 1.5, -592) * A(0, math.pi, 0))
 local x, z = -40, -640
 for _, p in T:GetChildren() do
 	if p.Name:match("^Thing") or p.Name:match("^Crate") or p.Name:match("^Gate") or p.Name == "Ruler" or p.Name == "Barricade" then

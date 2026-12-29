@@ -4,7 +4,7 @@
 local Server = game.ServerScriptService.Server
 local Rules = require(game.ReplicatedStorage.Shared.Rules)
 local Session = require(Server.Session)
-return function(stage, weapon, userId)
+return function(stage, weapon, userId, tank)
 	assert(game:GetService("RunService"):IsStudio())
 	local view, start = Session.view, Session.start
 	local function apply(self)
@@ -13,7 +13,11 @@ return function(stage, weapon, userId)
 		local p = self.entry.profile
 		p.stage, p.best, p.damage = stage, stage - 1, Rules.expectedDamageLevel(stage)
 		p.army, p.coins, p.gems = Rules.expectedArmyLevel(stage), math.floor(400 * Rules.stageScale(stage)), 130
-		p.weapons = { rifle = true, shotgun = weapon ~= "rifle", machinegun = weapon ~= "rifle" }
+		p.weapons = { rifle = true }
+		for name, w in Rules.WEAPONS do -- everything up to the wanted weapon's price
+			p.weapons[name] = w.price <= Rules.WEAPONS[weapon or "rifle"].price or nil
+		end
+		p.tank = tank == true
 		p.weapon = weapon or "rifle"
 		self.entry.dirty = true
 	end

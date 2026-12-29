@@ -7,14 +7,15 @@ local Stage = require(game.ReplicatedStorage.Shared.Stage)
 
 local Profiles = {}
 Profiles.__index = Profiles
--- 1: V0.1. 2: adds gems, boosts and receipts; everything from 1 is kept as it was.
-Profiles.SCHEMA = 2
+-- 1: V0.1. 2: adds gems, boosts and receipts. 3: adds the tank and two weapons.
+-- Everything from an older record is kept as it was.
+Profiles.SCHEMA = 3
 
 function Profiles.default(): any
 	return {
 		v = Profiles.SCHEMA, rev = 0, stage = 1, best = 0, coins = 0, army = 0, damage = 0,
 		weapons = { rifle = true }, weapon = "rifle", gen = Stage.VERSION,
-		gems = 0, boosts = {}, receipts = {},
+		gems = 0, boosts = {}, receipts = {}, tank = false,
 	}
 end
 
@@ -48,6 +49,7 @@ function Profiles.sanitize(raw: any): any
 	if p.weapons[raw.weapon] then
 		p.weapon = raw.weapon
 	end
+	p.tank = raw.v >= 3 and raw.tank == true
 	if raw.v >= 2 then
 		p.gems = whole(raw.gems, 0, 2 ^ 53)
 		if not p.gems or type(raw.boosts) ~= "table" or type(raw.receipts) ~= "table" then

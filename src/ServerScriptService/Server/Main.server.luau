@@ -39,6 +39,7 @@ local function publish(player: Player)
 	player:SetAttribute("Best", p.best)
 	player:SetAttribute("Weapon", p.weapon)
 	player:SetAttribute("Army", Rules.startingArmy(p))
+	player:SetAttribute("Tank", p.tank)
 	player:SetAttribute("Fighting", if session.run then session.run.stage else 0)
 	local stats = player:FindFirstChild("leaderstats")
 	local stage = stats and stats:FindFirstChild("Stage") :: IntValue?
@@ -160,6 +161,9 @@ request.OnServerInvoke = function(player, action, argument)
 		end
 	elseif action == "buy" then
 		ok = session.run == nil and session:buy(argument)
+		if ok and argument ~= "army" and argument ~= "damage" then
+			task.spawn(keep, player, session) -- a weapon or the tank was saved up for: keep it at once
+		end
 	elseif action == "boost" then
 		ok = session.run == nil and session:buyBoost(argument)
 		if ok then

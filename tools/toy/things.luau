@@ -235,5 +235,48 @@ function T.Coin(b) -- a chocolate coin in gold foil, face toward -Z
 	b:lathe(A(math.pi / 2, 0, 0), { { 0.86, 0.13, YELLOW, true }, { 0.74, 0.13, rgb(236, 160, 24), true }, { 0.72, 0.08 } }, 18, YELLOW)
 	for _, s in { -1, 1 } do b:cut(C(0, 0, s * 0.1), Kit.star(0.52), 0.12, 0.03, rgb(255, 232, 120)) end
 end
+function T.Gem(b) -- a cut plastic jewel, face toward -Z
+	b:lathe(A(0, math.pi / 8, 0), { { 0, -1 }, { 0.92, 0.12, rgb(206, 116, 255), true }, { 0.92, 0.22, rgb(232, 172, 255), true }, { 0.6, 0.62, rgb(250, 224, 255), true } }, 8, rgb(150, 62, 232))
+end
+function T.Tent(b) -- a handkerchief camp: 13 wide, 9 high, open toward -Z
+	local cloth, dark = rgb(98, 186, 84), rgb(58, 136, 66)
+	for _, s in { -1, 1 } do
+		for i = 0, 5 do b:box(C(s * 3.2, 4.4, -4.6 + i * 1.9) * A(0, 0, s * 0.62), V(0.3, 10.4, 1.9), 0.06, if i % 2 == 0 then cloth else CREAM) end
+		b:cut(C(s * 3.1, 0, -5.5) * A(0, s * 0.25, 0), { { -s * 2.9, 7.6 }, { -s * 1.2, 0.2 }, { s * 2.6, 0.2 } }, 0.25, 0.05, dark) -- door flaps
+		b:limb(V(s * 6.6, 0.3, -4.4), V(s * 8.2, 0, -5.4), 0.14, 0.1, WOOD3, 6)
+	end
+	b:cut(C(0, 0, 5.2), { { -5.9, 0.1 }, { 5.9, 0.1 }, { 0, 8.3 } }, 0.3, 0.05, dark)
+	for _, z in { -5.6, 5.6 } do b:lathe(C(0, 0, z), { { 0.3, 0, WOOD, true }, { 0.36, 0.2, YELLOW }, { 0.36, 9.8, WOOD, true }, { 0.12, 10.5, INK, true }, { 0, 10.8 } }, 6, YELLOW) end
+	b:cut(C(1.7, 9.4, -5.6), { { -1.5, 0.9 }, { 1.7, 0.0 }, { -1.5, -0.9 } }, 0.14, 0.03, RED, { glow = true })
+	b:cut(C(0, 6.6, -6.0), Kit.star(1.1), 0.24, 0.05, YELLOW, { glow = true })
+	for i = 0, 2 do b:box(C(-3 + i * 3, 0.5, 1), V(2.2, 0.8, 5), 0.3, if i % 2 == 0 then BLUE else ORANGE, { round = true }) end -- matchbox beds
+end
+function T.Chest(b) -- a jewellery box: 9 wide, open toward -Z
+	b:box(C(0, 1.9, 0), V(9, 3.8, 6), 0.3, PURPLE, { round = true })
+	b:box(C(0, 0.35, 0), V(9.6, 0.7, 6.6), 0.16, rgb(108, 58, 190))
+	for _, x in { -3.4, 3.4 } do b:box(C(x, 1.95, 0), V(0.8, 3.98, 6.2), 0.1, YELLOW) end
+	b:box(C(0, 3.7, 0), V(8.4, 0.4, 5.4), 0.1, rgb(78, 36, 140))
+	b:box(C(0, 5.7, 3.4) * A(-0.32, 0, 0), V(9.2, 5, 1.1), 0.4, PURPLE, { round = true })
+	b:box(C(0, 5.7, 2.78) * A(-0.32, 0, 0), V(7.6, 3.8, 0.2), 0.08, PINK)
+	b:box(C(0, 2.6, -3.1), V(1.5, 1.7, 0.4), 0.14, YELLOW)
+	b:drum(C(0, 2.8, -3.34) * FWD, 0.3, 0.12, INK, 10, 0.02)
+	for i, g in { { -2.6, 0.8, 0.9 }, { -0.9, -0.4, 1.15 }, { 1.1, 0.9, 1.3 }, { 2.9, -0.5, 0.95 }, { 0.3, 1.6, 1 } } do
+		b.at = C(g[1], 4.2 + g[3] * 0.5, g[2]) * A(0.25 * (i % 3 - 1), i, 0.3 * (i % 2 * 2 - 1))
+		local s = g[3]
+		b:lathe(C(), { { 0, -s }, { 0.92 * s, 0.1 * s, nil, true }, { 0.92 * s, 0.22 * s, CREAM, true }, { 0.6 * s, 0.6 * s, CREAM, true } }, 8, ({ rgb(80, 200, 255), rgb(232, 130, 255), rgb(120, 230, 120), rgb(255, 120, 150) })[i % 4 + 1], { glow = true })
+	end
+	b.at = C()
+end
+function T.Board(b) -- a chalkboard between two pencils: 22 wide, 17 high, face toward -Z
+	for _, s in { -1, 1 } do
+		b:lathe(C(s * 11.2, 0, 0), { { 0.7, 0, WOOD, true }, { 0.85, 0.4, BLUE }, { 0.85, 16.4, rgb(190, 200, 214), true }, { 0.85, 17.3, PINK, true }, { 0.8, 18.3 } }, 6, BLUE)
+		b:box(C(s * 11.2, 0.5, 0), V(3.4, 1, 5), 0.3, WOOD2, { round = true })
+	end
+	b:box(C(0, 8.7, 0), V(22, 15, 0.7), 0.16, WOOD)
+	b:box(C(0, 8.7, -0.3), V(20.6, 13.6, 0.3), 0.05, rgb(34, 62, 56))
+	b:box(C(0, 1.4, -1.1), V(20, 0.4, 1.8), 0.1, WOOD2)
+	for i, c in { PINK, YELLOW, CREAM } do b:drum(C(-7 + i * 2.6, 1.8, -1.1) * A(0, 0.4 * i, 0) * LAY, 0.24, 1.9, c, 8, 0.05) end
+	b:cut(C(0, 18.4, -0.1), Kit.star(2.1), 0.7, 0.14, YELLOW)
+end
 return T
 end

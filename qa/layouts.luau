@@ -22,6 +22,7 @@ local function hash(s)
 	return b * 65536 + a
 end
 local bad, seen, plans, beats, relief, total, done = {}, {}, {}, {}, {}, 0, 0
+local roles, moves = {}, {}
 local low = { len = 1e9, enemies = 1e9, rows = 1e9 }
 local high = { len = 0, enemies = 0, rows = 0 }
 for _, s in list do
@@ -48,6 +49,15 @@ for _, s in list do
 	local plan = table.concat(a.beats, " ")
 	plans[plan] = (plans[plan] or 0) + 1
 	for _, b in a.beats do beats[b] = (beats[b] or 0) + 1 end
+	for _, e in a.enemies do
+		roles[e.role] = (roles[e.role] or 0) + 1
+		if e.role == "runner" and s < Stage.RUNNERS or e.role == "heavy" and s < Stage.HEAVIES then table.insert(bad, `{s}: {e.role} too early`) end
+	end
+	moves[table.concat(a.boss.moves, "+")] = (moves[table.concat(a.boss.moves, "+")] or 0) + 1
+	if not (a.tankAt > 0 and a.tankAt < a.length * 0.5) then table.insert(bad, s .. ": tank arrives late") end
+	for i, m in a.marks do
+		if not (m.power > 0 and m.power < math.huge) then table.insert(bad, `{s}: tank mark {i} is invalid`) end
+	end
 	for k, v in { len = a.length, enemies = #a.enemies, rows = #a.rows } do low[k] = math.min(low[k], v) high[k] = math.max(high[k], v) end
 	done += 1
 	if done % 20 == 0 then task.wait() end
@@ -58,6 +68,7 @@ local function show(t) local o = {} for k, v in t do table.insert(o, `{k}:{v}`) 
 return table.concat({
 	`{done} of {#list} stages, {list[1]}..{list[done]}, {math.round(os.clock() - t0)} s, combined hash {string.format("%.0f", total)}`,
 	`distinct beat orders {distinct}; beats {show(beats)}; relief {show(relief)}`,
+	`enemies {show(roles)}; Brute {show(moves)}`,
 	`length {low.len}-{high.len}, enemies {low.enemies}-{high.enemies}, gate rows {low.rows}-{high.rows}`,
 	`{#bad} problems` .. (if #bad > 0 then "\n" .. table.concat(bad, "\n", 1, math.min(#bad, 25)) else ""),
 }, "\n")

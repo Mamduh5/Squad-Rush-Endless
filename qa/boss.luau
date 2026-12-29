@@ -11,7 +11,7 @@ for _, stage in args.stages or { 1, 3, 5, 10, 15, 25, 50, 1000, 1e6 } do
 		layout.enemies, layout.rows, layout.crates, layout.hazards, layout.length = {}, {}, {}, {}, 1
 		local wins, slams, hits, time, left, n = 0, 0, 0, 0, 0, if who == "still" then 1 else 6
 		for try = 1, n do
-			local sim: any = Sim.new({ layout = layout, weapon = "rifle", ratio = Rules.expectedWeapon(stage), army = math.floor(layout.expected) }, 1 / 20)
+			local sim: any = Sim.new({ layout = layout, weapon = "rifle", ratio = Rules.expectedWeapon(stage) / Rules.WEAPONS.rifle.dps, army = math.floor(layout.expected) }, 1 / 20)
 			sim.boost, sim.events = 1.2, {}
 			local bot = Bot.new(sim, try * 17, if who == "still" then 0 else who)
 			while sim.status == "run" or sim.status == "boss" do

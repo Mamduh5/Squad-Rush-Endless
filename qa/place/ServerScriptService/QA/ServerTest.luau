@@ -12,7 +12,7 @@ function T.fast(on) Stage.POLITE = not on end -- shared with the running game; u
 -- Plays a session's current run the way a client does. Returns the client's own sim.
 function T.play(session, setup, clock, skill, seed)
 	local layout = Stage.generate(setup.stage, setup.relief)
-	local sim = Sim.new({ layout = layout, army = setup.army, ratio = setup.ratio, weapon = setup.weapon })
+	local sim = Sim.new({ layout = layout, army = setup.army, ratio = setup.ratio, weapon = setup.weapon, tank = setup.tank })
 	local bot = Bot.new(sim, seed, skill)
 	local bytes, n = buffer.create(12), 0
 	while sim.status == "run" or sim.status == "boss" do
@@ -137,6 +137,7 @@ function T.checks()
 	flaky.UpdateAsync = real
 	check("a failed save is kept and retried", not during and e4.dirty and fp:save(e4, 0) and flaky.data.User_4:find('"coins":88') ~= nil)
 	T.more(check)
+	T.toys(check)
 	table.insert(out, `{#out - failed} passed, {failed} failed`)
 	return table.concat(out, "\n")
 end
@@ -152,9 +153,9 @@ function T.more(check)
 	local entry = server:load(7, 0)
 	local p = entry.profile
 	check("a V0.1 save loads complete", entry.savable and p.stage == 14 and p.best == 13 and p.coins == 820 and p.army == 6 and p.damage == 11 and p.weapon == "shotgun" and p.weapons.shotgun and not p.weapons.machinegun)
-	check("and gains empty V0.2 fields", p.v == 2 and p.gems == 0 and next(p.boosts) == nil and #p.receipts == 0)
+	check("and gains empty new fields", p.v == 3 and p.tank == false and p.gems == 0 and next(p.boosts) == nil and #p.receipts == 0)
 	entry.dirty = true
-	check("it saves as V0.2 without loss", server:save(entry, 0) and Profiles.new(store):load(7, 0).profile.coins == 820 and store.data.User_7:find('"v":2') ~= nil)
+	check("it saves in the new format without loss", server:save(entry, 0) and Profiles.new(store):load(7, 0).profile.coins == 820 and store.data.User_7:find('"v":3') ~= nil)
 
 	-- Receipts. Product 11 exists only in this test.
 	local products = { { key = "t", name = "Test", gems = 80, id = 11 } }
@@ -208,7 +209,7 @@ function T.more(check)
 		local one = { entry = e, session = Session.new(e, tick), results = {} }
 		one.session.onResult = function(r) table.insert(one.results, r) end
 		one.setup = one.session:start()
-		one.sim = Sim.new({ layout = Stage.generate(one.setup.stage, one.setup.relief), army = one.setup.army, ratio = one.setup.ratio, weapon = one.setup.weapon })
+		one.sim = Sim.new({ layout = Stage.generate(one.setup.stage, one.setup.relief), army = one.setup.army, ratio = one.setup.ratio, weapon = one.setup.weapon, tank = one.setup.tank })
 		one.bot = Bot.new(one.sim, 3, 1)
 		pair[id] = one
 	end
@@ -269,6 +270,122 @@ function T.more(check)
 	one:flush()
 	check("a failed score write is retried", ladder.data["9"] == 500)
 	check("live and Studio boards are separate", Board.new().store.data ~= nil and game:GetService("RunService"):IsStudio())
+end
+
+-- V0.3: the tank, new weapons, enemy roles, the Brute's end, and V0.2 saves.
+function T.toys(check)
+	local clock = { now = 100 }
+	local function tick() return clock.now end
+	local store = Profiles.memoryBackend()
+	-- A real V0.2 record with bought gems, exactly as that version wrote it.
+	store.data.User_31 = '{"v":2,"rev":40,"stage":23,"best":22,"coins":5200,"army":12,"damage":21,"weapons":{"rifle":true,"shotgun":true,"machinegun":true},"weapon":"machinegun","gen":2,"gems":70,"boosts":{"army":2,"coins":1},"receipts":["r1","r2"],"nonce":9}'
+	local server = Profiles.new(store)
+	local entry = server:load(31, 0)
+	local p = entry.profile
+	check("a V0.2 save loads complete", entry.savable and p.stage == 23 and p.best == 22 and p.coins == 5200 and p.army == 12 and p.damage == 21 and p.weapon == "machinegun" and p.weapons.shotgun and p.gems == 70 and p.boosts.army == 2 and p.boosts.coins == 1 and #p.receipts == 2 and p.tank == false)
+	check("it owns neither new weapon", not p.weapons.sniper and not p.weapons.rocket)
+
+	-- Buying the tank and a new weapon.
+	local s = Session.new(entry, tick)
+	local results = {}
+	s.onResult = function(r) table.insert(results, r) end
+	p.coins = Rules.TANK.price - 1
+	check("the tank is refused one coin short", not s:buy("tank") and p.tank == false and p.coins == Rules.TANK.price - 1)
+	p.coins = Rules.TANK.price + Rules.WEAPONS.sniper.price + 5
+	check("the tank costs its price once", s:buy("tank") and p.tank == true and p.coins == Rules.WEAPONS.sniper.price + 5 and not s:buy("tank") and p.coins == Rules.WEAPONS.sniper.price + 5)
+	check("the tank is no weapon and no boost", not s:select("tank") and not s:buyBoost("tank") and p.weapon == "machinegun")
+	check("a new weapon is bought and equipped", s:buy("sniper") and p.weapon == "sniper" and p.coins == 5 and not s:buy("rocket"))
+	server:save(entry, 0)
+	local again = Profiles.new(store):load(31, 0).profile
+	check("tank and weapon are saved, nothing else changed", again.tank == true and again.weapons.sniper and again.weapon == "sniper" and again.stage == 23 and again.gems == 70 and again.boosts.army == 2 and #again.receipts == 2 and again.v == 3)
+
+	-- The tank in a stage: one, at the promised place, gone afterwards.
+	local setup = s:start()
+	local layout = Stage.generate(setup.stage, setup.relief)
+	local sim = Sim.new({ layout = layout, army = setup.army, ratio = setup.ratio * 3, weapon = setup.weapon, tank = setup.tank })
+	sim.events = {}
+	local bot, seen, before = Bot.new(sim, 4, 1), {}, 0
+	local alive = 0
+	while sim.status == "run" or sim.status == "boss" do
+		sim:step(bot:goal())
+		for _, e in sim.events do
+			seen[e.kind] = (seen[e.kind] or 0) + 1
+			if e.kind == "tank" then before = sim.z end
+			if e.kind == "win" then
+				for _, o in sim.enemies do if o.hp > 0 then alive += 1 end end
+			end
+		end
+		table.clear(sim.events)
+	end
+	check("one tank arrives at the promised place and fires", setup.tank == true and seen.tank == 1 and math.abs(before - layout.tankAt) < 1 and (seen.tankFire or 0) >= 5, `{seen.tankFire} shells`)
+	check("after the Brute falls nothing is left standing", sim.status == "win" and alive == 0 and sim.bossEntity.hp <= 0)
+	local attacks, z = sim.bossEntity.slams, sim.army
+	sim.events = {}
+	for _ = 1, 300 do sim:step(0) end
+	check("and a defeated Brute never attacks again", #sim.events == 0 and sim.bossEntity.slams == attacks and sim.army == z)
+	s:abandon()
+	local fresh = s:start()
+	check("the next stage starts without the tank on the road", s.run.sim.tank == nil and s.run.sim.support == true and fresh.tank == true)
+	s:abandon()
+
+	-- Replay of a run with tank and rockets.
+	p.weapons.rocket, p.weapon = true, "rocket"
+	local count = #results
+	local run = s:start()
+	local mine = T.play(s, run, clock, 0.9, 8)
+	local r = results[count + 1]
+	check("client and server agree with tank and rockets", r and r.win == (mine.status == "win") and r.army == mine.army and r.kills == mine.kills, r and `{r.win}, {r.army} left`)
+
+	-- Gates change the army only.
+	local power = {}
+	for _, army in { 40, 4000 } do
+		local t = Sim.new({ layout = layout, army = army, ratio = 1, weapon = "rifle", tank = true })
+		t.events = {}
+		while not t.shell and t.time < 60 do
+			t.army = army
+			t:step(0)
+		end
+		table.insert(power, t.shell and t.shell.damage)
+	end
+	check("the army's size does not change the tank", power[1] ~= nil and power[1] == power[2])
+
+	-- Roles by stage.
+	local early, roles = true, {}
+	for stage = 1, 30 do
+		for _, e in Stage.generate(stage, 0).enemies do
+			if (e.role == "runner" and stage < Stage.RUNNERS) or (e.role == "heavy" and stage < Stage.HEAVIES) then early = false end
+			roles[e.role] = roles[e.role] or stage
+		end
+	end
+	check("Runners and Heavies appear one after the other", early and roles.grunt == 1 and roles.runner == Stage.RUNNERS and roles.heavy == Stage.HEAVIES)
+
+	-- Every weapon and the tank at extreme stages.
+	local finite = true
+	for _, stage in { 1000, 1e6, 1e12 } do
+		for name in Rules.WEAPONS do
+			local big = Stage.simulate(Stage.generate(stage, 5), { weapon = name, tank = true, skill = 0.9, seed = 3 })
+			finite = finite and (big.status == "win" or big.status == "lose") and big.army == big.army and big.army < math.huge and big.army <= Rules.MAX_ARMY
+		end
+		task.wait()
+	end
+	check("weapons and tank stay finite at stage 10^12", finite)
+	local ends = true
+	for _, routine in { Rules.ROUTINES, Rules.ELITE_ROUTINES } do
+		for _, kind in routine do
+			local l = Stage.generate(30, 0)
+			l.enemies, l.rows, l.crates, l.hazards, l.length, l.boss.moves = {}, {}, {}, {}, 1, kind.moves
+			local still = Sim.new({ layout = l, army = 40, ratio = 0.001, weapon = "rifle" })
+			while still.status == "run" or still.status == "boss" do still:step(0) end
+			ends = ends and still.status == "lose" and still.bossTime < 60
+			local good = Sim.new({ layout = l, army = math.floor(l.expected), ratio = 1.4, weapon = "rifle" })
+			local b, hit = Bot.new(good, 5, 1), 0
+			good.events = {}
+			while good.status == "run" or good.status == "boss" do good:step(b:goal()) end
+			for _, e in good.events do if e.kind == "bossSlam" and e.caught then hit += 1 end end
+			ends = ends and good.status == "win" and hit <= 1
+		end
+	end
+	check("every Brute routine punishes standing still and can be dodged", ends)
 end
 
 return T

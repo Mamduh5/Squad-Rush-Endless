@@ -18,11 +18,12 @@ end
 for _, s in { -1, 1 } do
 	local S = if s < 0 then "L" else "R"
 	job("SoldierLeg" .. S, function(b) U.SoldierLeg(b, s) end, SHINE)
-	for _, k in { "Grunt", "Brute" } do for _, l in { "Arm", "Leg" } do
+	job("RunnerLeg" .. S, function(b) U.RunnerLeg(b, s) end, SHINE)
+	for _, k in { "Grunt", "Brute", "Heavy" } do for _, l in { "Arm", "Leg" } do
 		job(k .. l .. S, function(b) U[k .. l](b, s) end, SHINE)
 	end end
 end
-for _, n in { "GruntBody", "BruteBody", "BruteKey", "BruteCrown", "TankHull", "TankTurret", "TankGun" } do job(n, U[n], SHINE) end
+for _, n in { "GruntBody", "RunnerBody", "HeavyBody", "BruteBody", "BruteKey", "BruteCrown", "TankHull", "TankTurret", "TankGun" } do job(n, U[n], SHINE) end
 local T = load("things")(Kit, Guns)
 local K = T.COLORS
 local SOFT = { reach = 2.6, dark = 0.6, reflect = 0.02 }
@@ -36,8 +37,9 @@ job("ThingSpool", function(b) T.Spool(b, K.Purple) end, SOFT)
 for _, n in { "Books", "Dominoes", "Fort", "Tower", "Duck", "Dice", "Marbles" } do job("Thing" .. n, T[n], { reach = 3.6, dark = 0.6, reflect = 0.02 }) end
 for _, n in { "Ruler", "Barricade", "CrateArmy", "CrateFire" } do job(n, T[n], { reach = 1.6, dark = 0.55, reflect = 0.03 }) end
 job("GatePostGood", function(b) T.GatePost(b, Color3.fromRGB(44, 138, 255)) end, SHINE) job("GatePostBad", function(b) T.GatePost(b, Color3.fromRGB(238, 54, 62)) end, SHINE)
-for _, n in { "Booth", "Turntable", "FloorStar" } do job(n, T[n], { reach = 4, dark = 0.6, reflect = 0.02 }) end
+for _, n in { "Booth", "Turntable", "FloorStar", "Tent", "Chest", "Board" } do job(n, T[n], { reach = 4, dark = 0.6, reflect = 0.02 }) end
 job("Coin", T.Coin, { reach = 0.3, dark = 0.4, reflect = 0.12 })
+job("Gem", T.Gem, { reach = 0.6, dark = 0.5, reflect = 0.18 })
 _G.toyMeshes = _G.toyMeshes or {}
 local out = {}
 for _, j in jobs do

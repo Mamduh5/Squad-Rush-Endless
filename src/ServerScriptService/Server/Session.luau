@@ -20,7 +20,7 @@ function Session.view(self: any): any
 	return {
 		stage = p.stage, best = p.best, coins = p.coins, army = p.army, damage = p.damage,
 		weapon = p.weapon, weapons = table.clone(p.weapons), saving = self.entry.savable,
-		gems = p.gems, boosts = table.clone(p.boosts),
+		gems = p.gems, boosts = table.clone(p.boosts), tank = p.tank,
 	}
 end
 
@@ -36,12 +36,12 @@ function Session.start(self: any): any
 	self.runs += 1
 	local setup = {
 		id = self.runs, stage = stage, relief = relief, weapon = p.weapon,
-		army = Rules.startingArmy(p), ratio = Rules.startingRatio(p, stage),
+		army = Rules.startingArmy(p), ratio = Rules.startingRatio(p, stage), tank = p.tank,
 	}
 	local layout = Stage.generate(stage, relief)
 	self.run = {
 		id = setup.id, stage = stage, ticks = 0, started = self.clock(),
-		sim = Sim.new({ layout = layout, army = setup.army, ratio = setup.ratio, weapon = setup.weapon }),
+		sim = Sim.new({ layout = layout, army = setup.army, ratio = setup.ratio, weapon = setup.weapon, tank = setup.tank }),
 		expected = layout.expected, coinBoost = Rules.boost(p.boosts, "coins"),
 	}
 	self.starting = false
@@ -125,6 +125,8 @@ function Session.buy(self: any, kind: any): boolean
 		end
 	elseif kind == "damage" then
 		price = Rules.damagePrice(p.damage, p.stage)
+	elseif kind == "tank" and not p.tank then
+		price = Rules.TANK.price
 	elseif type(kind) == "string" and Rules.WEAPONS[kind] and not p.weapons[kind] then
 		price = Rules.WEAPONS[kind].price
 	else
@@ -136,6 +138,8 @@ function Session.buy(self: any, kind: any): boolean
 	p.coins -= price
 	if kind == "army" or kind == "damage" then
 		p[kind] += 1
+	elseif kind == "tank" then
+		p.tank = true
 	else
 		p.weapons[kind] = true
 		p.weapon = kind
