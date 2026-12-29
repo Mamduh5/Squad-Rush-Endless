@@ -25,6 +25,7 @@ end
 -- The battlefield changes every five stages, right after an elite. After the third it starts
 -- over at another time of day. Each place has its own set pieces.
 Stage.THEMES = { "bedroom", "desk", "railway" }
+Stage.TITLES = { bedroom = "Bedroom Floor", desk = "Study Desk", railway = "Toy Railway" }
 Stage.CHAPTER = 5
 function Stage.theme(stage: number): (string, number)
 	local chapter = math.floor((stage - 1) / Stage.CHAPTER)
@@ -86,7 +87,7 @@ local ALL_SHAPES = { "line", "cluster", "wedge", "column", "flanks", "scatter" }
 -- How hard a stage presses a player who is exactly on par. Rises quickly over the first
 -- stages and then levels off. Every fifth stage is an elite; the one after it is calmer.
 function Stage.difficulty(stage: number): number
-	local base = 0.62 + 0.6 * (1 - 1 / (1 + (stage - 1) / 11))
+	local base = 0.59 + 0.6 * (1 - 1 / (1 + (stage - 1) / 11))
 	return base * ({ 0.94, 1, 1.05, 1, 1.14 })[(stage - 1) % 5 + 1]
 end
 
@@ -98,6 +99,8 @@ local function newContext(stage: number, relief: number, rng: any)
 	local ease = EASE[relief + 1]
 	local theme, tour = Stage.theme(stage)
 	return {
+		-- What one Grunt is worth, the same in the whole stage: the size of a pack is its strength.
+		each = math.max(0.12, 2.7 / math.max(8, Rules.armySize(Rules.expectedArmyLevel(stage)))),
 		stage = stage, rng = rng, z = 32, weapon = Rules.expectedWeapon(stage), expected = Rules.armySize(Rules.expectedArmyLevel(stage)),
 		boost = 1, difficulty = Stage.difficulty(stage) * ease, nextId = 0, theme = theme, tour = tour, walls = 0, coins = 0, deadly = 0,
 		enemies = {}, rows = {}, crates = {}, hazards = {}, roads = {}, trains = {}, beats = {}, marks = {},
@@ -109,12 +112,12 @@ local function unit(c: any): number
 end
 
 -- What an ordinary pack is made of at this stage.
-local function mixed(c: any): any
+local function mixed(c: any, seconds: number): any
 	local mix = { runners = 0, heavies = 0 }
 	if c.stage > Stage.RUNNERS and c.rng:chance(0.4) then
 		mix.runners = c.rng:range(0.2, 0.45)
 	end
-	if c.stage > Stage.HEAVIES and c.rng:chance(0.3) then
+	if c.stage > Stage.HEAVIES and seconds >= 1.5 and c.rng:chance(0.35) then
 		mix.heavies = 1
 	end
 	return mix
@@ -123,11 +126,13 @@ end
 -- mix: runners as a share of the pack, heavies as a number at its front.
 local function wave(c: any, z: number, seconds: number, count: number, shape: string, x: number?, mix: any?, fierce: number?)
 	local rng = c.rng
-	local mix = mix or mixed(c)
-	-- Crowds grow with the squad and over the first stages. Total strength does not
-	-- depend on the count; small squads meet small crowds because each bite costs one.
-	local crowd = math.floor(count * math.min(2.2, 1.3 + c.stage * 0.1) + 0.5)
-	count = math.max(count, math.min(crowd, math.floor(c.expected)))
+	local mix = mix or mixed(c, seconds)
+	-- A pack's strength decides its size, so a big crowd is always a dangerous one.
+	if count > mix.heavies then
+		local light = 1 - mix.runners * (1 - Rules.ENEMIES.runner.hp)
+		count = mix.heavies + math.floor((seconds / c.each - mix.heavies * Rules.ENEMIES.heavy.hp * 0.6) / light + 0.5)
+		count = math.clamp(count, mix.heavies + 2, 30)
+	end
 	local spots = SHAPES[shape](rng, count)
 	local roles, hps, bites = {}, 0, 0
 	for i = 1, count do
@@ -153,7 +158,7 @@ local function wave(c: any, z: number, seconds: number, count: number, shape: st
 		table.insert(c.enemies, {
 			id = c.nextId, role = name, x = math.clamp(s[1] + shift, -10.8, 10.8), z = z + LEAD[name] + s[2],
 			hp = hp * role.hp * rng:range(0.85, 1.15), bite = math.max(1, math.floor(bite * role.bite + 0.5)),
-			radius = role.radius, offset = rng:range(-1, 1),
+			radius = role.radius, offset = rng:range(-1, 1), skull = i == 1 and (fierce or 1) > 2 or nil,
 		})
 	end
 	c.expected = math.max(1, c.expected * 0.97)
@@ -195,7 +200,7 @@ end
 
 -- share: soldiers as a share of the expected army, or coins as a share of the stage's loot.
 local function crate(c: any, x: number, z: number, seconds: number, reward: string, share: number?)
-	local value = if reward == "army" then Rules.nice(c.expected * (share or c.rng:range(0.3, 0.5))) elseif reward == "coins" then share or 0.12 else 0.25
+	local value = if reward == "army" then Rules.nice(c.expected * (share or c.rng:range(0.3, 0.5))) elseif reward == "coins" then share or 0.12 else share or 0.25
 	table.insert(c.crates, {
 		x = x, z = z, hp = seconds * (0.75 + 0.25 * c.difficulty) * unit(c), reward = reward, value = value,
 		bite = math.max(1, math.floor(c.expected * 0.1 + 0.5)),
@@ -236,7 +241,7 @@ end
 
 -- Gates are built from shares of the expected army.
 local function plus(c: any, low: number, high: number): any
-	return { op = "+", value = Rules.nice(math.max(1, c.expected * c.rng:range(low, high))) }
+	return { op = "+", value = Rules.nice(math.max(2, c.expected * c.rng:range(low, high))) }
 end
 local function minus(c: any, low: number, high: number): any
 	return { op = "-", value = Rules.nice(math.max(1, c.expected * c.rng:range(low, high))) }
@@ -313,23 +318,23 @@ local ONE, TWO = { runners = 0, heavies = 1 }, { runners = 0, heavies = 2 }
 local BEATS: { [string]: (any) -> number } = {
 	-- Tests: can the squad shoot this down?
 	horde = function(c)
-		wave(c, c.z + 20, 2, c.rng:int(8, 11), shape(c))
+		wave(c, c.z + 22, 2.7, c.rng:int(8, 11), shape(c))
 		return 52
 	end,
 	rush = function(c)
-		wave(c, c.z + 16, 1.5, c.rng:int(7, 9), "line")
-		wave(c, c.z + 42, 1.6, c.rng:int(7, 9), shape(c))
+		wave(c, c.z + 18, 1.7, c.rng:int(7, 9), "line")
+		wave(c, c.z + 44, 2, c.rng:int(7, 9), shape(c))
 		return 74
 	end,
 	-- Runners overtake everything: shoot them first or step aside.
 	stampede = function(c)
-		wave(c, c.z + 20, 1.1, c.rng:int(6, 8), "cluster", nil, mice(1))
-		wave(c, c.z + 44, 1.5, c.rng:int(7, 9), "scatter", nil, mice(0.6))
+		wave(c, c.z + 22, 1.6, c.rng:int(6, 8), "cluster", nil, mice(1))
+		wave(c, c.z + 46, 2.1, c.rng:int(7, 9), "scatter", nil, mice(0.6))
 		return 68
 	end,
 	-- Heavies shield the pack that walks behind them.
 	phalanx = function(c)
-		wave(c, c.z + 28, 2.6, c.rng:int(8, 10), if c.rng:chance(0.5) then "column" else "cluster", nil, { runners = 0, heavies = if c.stage > 14 then 3 else 2 })
+		wave(c, c.z + 28, 3.2, c.rng:int(8, 10), if c.rng:chance(0.5) then "column" else "cluster", nil, { runners = 0, heavies = if c.stage > 14 then 3 else 2 })
 		return 66
 	end,
 	-- A full block wall with a crowd piling up behind it. Pick the hole they pour out of.
@@ -369,9 +374,10 @@ local BEATS: { [string]: (any) -> number } = {
 		return 72
 	end,
 	recovery = function(c)
-		row(c, c.z + 22, { plus(c, 0.8, 1.1), { op = "x", value = 2 } })
-		crate(c, c.rng:sign() * c.rng:range(3, 6.5), c.z + 48, 0.6, "army", 0.2)
-		return 62
+		-- A little, never a second start: the Brute meets the army that was earned on the road.
+		row(c, c.z + 50, { plus(c, 0.28, 0.38), growing(c, 0.1, 0.7, 1.9) })
+		crate(c, c.rng:sign() * c.rng:range(3, 6.5), c.z + 74, 0.6, "army", 0.2)
+		return 86
 	end,
 
 	-- Commitments: a divider holds the squad to the side it picked.
@@ -406,10 +412,11 @@ local BEATS: { [string]: (any) -> number } = {
 	-- Power for the rest of the stage costs soldiers now.
 	detour = function(c)
 		local side = c.rng:sign()
-		local lose, win = minus(c, 0.2, 0.28), plus(c, 0.22, 0.35)
+		local lose, win = minus(c, 0.2, 0.26), plus(c, 0.16, 0.24)
+		lose.note = 0.5 -- the gate says what lies behind it
 		row(c, c.z + 36, if side < 0 then { lose, win } else { win, lose }, true)
 		split(c, c.z + 27, c.z + 80)
-		crate(c, side * 6.4, c.z + 70, 0.8, "fire")
+		crate(c, side * 6.4, c.z + 70, 0.6, "fire", 0.5)
 		wave(c, c.z + 60, 0.7, 4, "cluster", -side * 6.4)
 		return 90
 	end,
@@ -417,7 +424,7 @@ local BEATS: { [string]: (any) -> number } = {
 	coins = function(c)
 		local side = c.rng:sign()
 		split(c, c.z + 28, c.z + 86)
-		crate(c, side * 6.4, c.z + 76, 1.1, "coins", 0.13)
+		crate(c, side * 6.4, c.z + 76, 0.9, "coins", 0.2)
 		guards(c, c.z + 54, side * 6.4)
 		crate(c, -side * 6.4, c.z + 76, 0.8, "army", 0.35)
 		wave(c, c.z + 54, 0.5, 3, "cluster", -side * 6.4)
@@ -447,7 +454,7 @@ local BEATS: { [string]: (any) -> number } = {
 		local side = c.rng:sign()
 		wave(c, c.z + 40, 1.9, c.rng:int(8, 10), "column", side * 6.2, PLAIN)
 		train(c, side * 6.2, c.z + 62)
-		crate(c, side * 6.2, c.z + 94, 1.1, "army", 0.45)
+		crate(c, side * 0.5, c.z + 94, 1.1, "army", 0.45) -- close to the rails, not on them
 		wave(c, c.z + 92, 0.6, 4, "cluster", -side * 6)
 		return 106
 	end,
@@ -455,8 +462,8 @@ local BEATS: { [string]: (any) -> number } = {
 	-- Greed: how much can be carried away?
 	greedy = function(c)
 		local side = c.rng:sign()
-		crate(c, side * 6.4, c.z + 50, 1.6, "army", 0.45)
-		crate(c, -side * 6.4, c.z + 50, 1.6, "fire")
+		crate(c, side * 6.4, c.z + 50, 1.1, "army", 0.45)
+		crate(c, -side * 6.4, c.z + 50, 1.1, "fire")
 		wave(c, c.z + 66, 0.9, c.rng:int(4, 6), shape(c))
 		return 80
 	end,
@@ -481,7 +488,7 @@ local BEATS: { [string]: (any) -> number } = {
 	zipper = function(c)
 		local side = c.rng:sign()
 		for i = 0, 2 do
-			crate(c, side * 6.6, c.z + 36 + i * 22, 0.5, if i == 2 then "coins" else "army", if i == 2 then 0.08 else 0.16)
+			crate(c, side * 6.6, c.z + 36 + i * 22, 0.5, if i == 2 then "coins" else "army", if i == 2 then 0.14 else 0.26)
 			side = -side
 		end
 		wave(c, c.z + 52, 1.5, c.rng:int(7, 9), "column", 0)
@@ -493,7 +500,7 @@ local BEATS: { [string]: (any) -> number } = {
 		for i = 0, 2 do
 			hazard(c, side * c.rng:range(6.2, 7.4), c.z + 22 + i * 24, c.rng:range(4, 4.6))
 			if i < 2 then
-				crate(c, side * 6.4, c.z + 38 + i * 24, 0.3, "army", 0.12)
+				crate(c, side * 6.4, c.z + 38 + i * 24, 0.3, "army", 0.2)
 			end
 			side = -side
 		end
@@ -521,6 +528,9 @@ local FIRST = {
 	{ "horde", "charge", "walls", "greedy", "guarded", "rush" },
 }
 local SHOWN = { [4] = "stampede", [5] = "siege", [6] = "bridge", [7] = "phalanx", [8] = "duel", [9] = "detour", [11] = "crossing", [12] = "crossing" }
+
+-- Before the big packs, and in front of rich crates, the road is empty: a breath, then the peak.
+local BREATH = { horde = 26, rush = 22, stampede = 24, phalanx = 32, siege = 22, greedy = 50, recovery = 30 }
 
 local function plan(c: any): { string }
 	local stage, rng = c.stage, c.rng
@@ -564,17 +574,20 @@ function Stage.generate(stage: number, relief: number): any
 	local seed = rng:int(1, 2147483646)
 	local c = newContext(stage, relief, rng)
 	c.beats = plan(c)
-	for _, name in c.beats do
+	local full = c.difficulty
+	for i, name in c.beats do
+		-- The opening is milder: a squad that is behind should lose late, not at once.
+		c.difficulty = full * (if i == 1 then 0.7 elseif i == 2 then 0.88 else 1)
 		table.insert(c.marks, { z = c.z, power = unit(c) / c.weapon })
 		local used = BEATS[name](c)
-		strays(c, c.z, c.z + used)
+		strays(c, c.z + (BREATH[name] or 0), c.z + used)
 		c.z += used
 	end
 
 	local elite = Rules.isElite(stage)
 	local boss: any = {
 		id = 100000, x = 0, boss = true, radius = 3.1,
-		role = "boss", hp = (if elite then 15 else 12) * math.clamp(c.difficulty, 0.8, 1.2) * unit(c), -- long enough to attack
+		role = "boss", hp = (if elite then 19 else 17) * math.clamp(c.difficulty, 0.8, 1.2) * unit(c), -- long enough to attack
 		-- One slam costs about a quarter of the squad.
 		bite = math.max(1, math.floor(c.expected * (0.14 + 0.12 * c.difficulty) + 0.5)),
 	}
@@ -609,7 +622,7 @@ function Stage.generate(stage: number, relief: number): any
 		wall(c, length + 22, { { -8, 4, if thick == -8 then 1.6 else 0.8 }, { 0, 4, if thick == 0 then 1.6 else 0.8 }, { 8, 4, if thick == 8 then 1.6 else 0.8 } })
 	end
 	c.expected = calm
-	local escorts, at = {}, 3
+	local escorts, at = {}, 1.4
 	if arena == "guards" then
 		for _, side in { -1, 1 } do
 			table.insert(escorts, {
@@ -617,7 +630,7 @@ function Stage.generate(stage: number, relief: number): any
 				hp = 1.1 * c.difficulty * unit(c), bite = math.max(1, math.floor(c.expected * 0.13 + 0.5)),
 			})
 		end
-		at = 6
+		at = 4.5
 	end
 	for group = 1, if elite then 4 else 3 do
 		local side, count = rng:sign(), rng:int(3, 5)
@@ -626,7 +639,7 @@ function Stage.generate(stage: number, relief: number): any
 		count = if name == "heavy" then 1 else count
 		for i = 1, count do
 			table.insert(escorts, {
-				id = 100000 + #escorts + 1, role = name, at = at + (i - 1) * 0.28, x = side * rng:range(5, 10), radius = Rules.ENEMIES[name].radius,
+				id = 100000 + #escorts + 1, role = name, at = at + (i - 1) * 0.28, ahead = 58, x = side * rng:range(5, 10), radius = Rules.ENEMIES[name].radius,
 				hp = 0.8 * (if name == "runner" then 0.6 else 1) * c.difficulty * unit(c) / count, offset = rng:range(-1, 1),
 				bite = math.max(1, math.floor(c.expected * 0.14 / count + 0.5)),
 			})

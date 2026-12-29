@@ -41,7 +41,7 @@ for _, n in { "Booth", "Turntable", "FloorStar", "Tent", "Chest", "Board" } do j
 job("Coin", T.Coin, { reach = 0.3, dark = 0.4, reflect = 0.12 })
 job("Gem", T.Gem, { reach = 0.6, dark = 0.5, reflect = 0.18 })
 local P = load("places")(Kit)
-local LARGE = { DeskLamp = true, Globe = true, BookRow = true }
+local LARGE = { DeskLamp = true, Globe = true, BookRow = true, Station = true, Windmill = true, Tunnel = true, WaterTower = true }
 for name, build in P do
 	job(name, build, if LARGE[name] then { reach = 6, dark = 0.55, reflect = 0.02 } else { reach = 2.4, dark = 0.55, reflect = 0.02 })
 end

@@ -152,7 +152,7 @@ local function countKill(x: number, z: number)
 	streak = if clock - streakAt < 0.5 then streak + 1 else 1
 	streakAt = clock
 	if streak >= 8 and streak % 8 == 0 then
-		Effects.text(`×{streak}!`, rgb(255, 224, 92), at(x, 5.5, z), 1 + math.min(0.8, streak / 40))
+		Hud.streak(streak)
 		Effects.bump(0.25)
 		Audio.play("streak", 0.15, 1 + math.min(0.6, streak / 60))
 	end
@@ -178,14 +178,23 @@ local function handle(e: any, root: CFrame)
 			Audio.play("heavyDown")
 			Effects.crash(at(e.x, 2, e.z))
 			Effects.bump(0.3)
-			for _ = 1, 4 do
-				Effects.coin(at(e.x + math.random(-2, 2), 2.5, e.z))
+			for _ = 1, 3 do
+				Effects.coin(at(e.x + math.random(-2, 2), 2.5, e.z), true)
 			end
 		elseif e.boss then
 			Effects.bump(1.4)
-			for i = 1, 10 do
-				Effects.coin(at(e.x + math.random(-4, 4), 3, e.z + math.random(-3, 3)))
-			end
+			local where = at(e.x, 4, e.z)
+			task.spawn(function() -- he comes apart in stages and his money rains on the squad
+				for i = 1, 5 do
+					Effects.crash(where + V(math.random(-5, 5), math.random(-2, 4), math.random(-4, 4)))
+					Effects.ring(where * V(1, 0, 1), 5 + i * 2.4, if i % 2 == 0 then rgb(255, 206, 70) else rgb(190, 120, 255))
+					for _ = 1, 4 do
+						Effects.coin(where + V(math.random(-5, 5), math.random(0, 3), math.random(-4, 4)), true)
+					end
+					Audio.play("crate", 0.05, 0.8 + i * 0.08)
+					task.wait(0.22)
+				end
+			end)
 		else
 			Effects.coin(at(e.x, 1.5, e.z))
 		end
@@ -224,6 +233,7 @@ local function handle(e: any, root: CFrame)
 	elseif kind == "gate" then
 		Props.gateTaken(e.row, e.gate)
 		local good = e.after >= e.before
+		Effects.confetti(at(sim.x, 5, sim.rows[e.row].z), if good then rgb(70, 160, 255) else rgb(255, 80, 80))
 		Effects.text(Rules.gateText(e.op, e.value), if good then rgb(120, 220, 255) else rgb(255, 96, 88), at(sim.x, 7, sim.z + 2), 1.5)
 		if good then
 			Units.setCount(sim.army)
@@ -265,7 +275,7 @@ local function handle(e: any, root: CFrame)
 				Effects.setPower(sim.boost)
 			else
 				for _ = 1, 8 do
-					Effects.coin(at(e.x + math.random(-2, 2), 2.5, e.z))
+					Effects.coin(at(e.x + math.random(-2, 2), 2.5, e.z), true)
 				end
 			end
 		end
@@ -275,6 +285,12 @@ local function handle(e: any, root: CFrame)
 		Props.remove("crates", e.id)
 		Effects.crash(at(e.x, 2, e.z))
 		Audio.play("wall")
+	elseif kind == "train" then
+		Hud.shout("TRAIN!", rgb(255, 92, 80), 1.1)
+		Audio.play("whistle")
+		for i = 1, 5 do
+			task.delay(0.3 + i * 0.32, Audio.play, "train", 0.05)
+		end
 	elseif kind == "hazard" then
 		Effects.crash(at(e.x, 1.5, e.z))
 		Audio.play("crate")
@@ -298,7 +314,7 @@ local function handle(e: any, root: CFrame)
 		end
 	elseif kind == "bossSlam" then
 		Effects.slam(e.lanes, e.half, e.z, sim.z)
-		Effects.bump(0.9)
+		Effects.bump(1.2)
 		Audio.play("stomp")
 		if e.caught then
 			Hud.shout("HIT!", rgb(255, 92, 80), 0.7)
@@ -422,7 +438,7 @@ local function begin()
 		return
 	end
 	local layout = Stage.generate(reply.run.stage, reply.run.relief)
-	Hud.curtain((if layout.elite then "ELITE " else "") .. `STAGE {Rules.format(reply.run.stage)}`, function()
+	Hud.curtain((if layout.elite then "ELITE " else "") .. `STAGE {Rules.format(reply.run.stage)}\n<font size="34" color="#FFE08A">{Stage.TITLES[layout.theme]}</font>`, function()
 		Lobby.exit()
 		clearStage()
 		run = reply.run
@@ -629,7 +645,7 @@ local function drawCamera(x: number, z: number, dt: number)
 	local shake = Effects.shake ^ 2 * 0.5
 	local jolt = V(math.noise(clock * 22, 1) * shake, math.noise(clock * 22, 9) * shake, 0)
 	local base = V(x * FOLLOW, 0, -z) + jolt
-	camera.CFrame = CFrame.lookAt(base + CAMERA + V(0, depth * 0.35, depth * 0.7), base + AIM)
+	camera.CFrame = CFrame.lookAt(base + CAMERA + V(0, depth * 0.6, depth * 0.95), base + AIM)
 end
 
 -- Slides the drawn block sideways where it would stand over the edge of the road.
@@ -712,8 +728,8 @@ local function drawStage(dt: number)
 	local slow = dt
 	if mode == "over" then
 		over += dt
-		if sim.status == "win" and over < 0.7 then
-			slow = dt * 0.35 -- savour the Brute going down
+		if sim.status == "win" and over < 0.8 then
+			slow = dt * 0.3 -- savour the Brute going down
 		end
 	end
 	local late = if mode == "play" then TICK - spare else 0
@@ -738,14 +754,18 @@ local function drawStage(dt: number)
 	debug.profileend()
 	debug.profilebegin("SR props")
 	Props.update(z, dt, x)
+	Props.drawTrain(sim.train, sim.nextTrain, z, dt)
+	if sim.train and math.random() < dt * 24 then
+		Effects.smoke(Props.stack)
+	end
 	World.update(z)
 	debug.profileend()
 	drawCamera(x, z, dt)
 	debug.profilebegin("SR hud")
-	-- The number of soldiers trails the last rank, where it hides neither gates nor enemies.
-	Hud.update(sim, V(x + shove, 0.2, -z + Rules.lead(#Units.squad, sim.tank ~= nil) - 1.7))
+	-- The number of soldiers follows the squad sideways, at a fixed height of the screen.
+	Hud.update(sim, camera:WorldToViewportPoint(V(x + shove, 1, -z + 4)).X / math.max(1, camera.ViewportSize.X))
 	debug.profileend()
-	if mode == "over" and over > (if sim.status == "win" then 1.7 else 1.3) then
+	if mode == "over" and over > (if sim.status == "win" then 2.2 else 1.3) then
 		Hud.hideCount()
 		if outcome then
 			toResult()
@@ -797,7 +817,7 @@ Effects.init()
 Effects.onCoin = function() Audio.play("coin", 0.06) end
 Audio.init(Sounds.clips, Sounds.music)
 Menus.init(gui)
-Hud.init(gui, Effects.anchor())
+Hud.init(gui)
 Lobby.init()
 local function fit()
 	local v = camera.ViewportSize

@@ -168,5 +168,132 @@ function P.RulerBridge(b)
 		for _, s in { -1, 1 } do b:box(C(s * (if long then 6.3 else 6.7), 0.005, -10.5 + i), V(if long then 1.8 else 1, 0.05, 0.18), 0.01, INK) end
 	end
 end
+-------------------------------------------------------------- the toy railway
+-- Painted wood: bare beech, a few strong colours, brass. 31 long in all, 5.6 wide.
+local BEECH, BRASS, SLATE = rgb(238, 200, 146), rgb(255, 200, 70), rgb(64, 70, 92)
+local function wheels(b, list, r)
+	for _, z in list do for _, s in { -1, 1 } do
+		b:drum(C(s * 2.35, r + 0.35, z) * LAY, r, 0.7, RED, 16, 0.12)
+		b:drum(C(s * 2.75, r + 0.35, z) * LAY, r * 0.4, 0.3, BRASS, 10, 0.06)
+	end end
+end
+function P.TrainEngine(b) -- 12 long, 8.6 tall, a friendly face of brass and a red cow-catcher
+	b:box(C(0, 2, 0), V(4.6, 1.1, 11.4), 0.25, SLATE)
+	wheels(b, { -3.9, -0.6 }, 1.25) wheels(b, { 3.6 }, 1.6)
+	b:lathe(C(0, 4.5, 1) * FWD, { { 2.1, -0.5, BLUE }, { 2.1, 6, BRASS, true }, { 2.25, 6.05 }, { 2.25, 6.5, SLATE, true }, { 1.95, 6.6 }, { 1.7, 6.9 }, { 0, 7 } }, 20, BLUE)
+	for _, z in { -0.9, -3.2 } do b:lathe(C(0, 4.5, z) * FWD, { { 2.2, -0.2 }, { 2.2, 0.2 } }, 20, BRASS) end
+	b:drum(C(0, 4.9, -5.95) * FWD, 0.75, 0.5, rgb(255, 240, 180), 14, 0.12, { glow = true })
+	b:lathe(C(0, 6.3, -3.9), { { 0.7, 0 }, { 0.65, 1.2 }, { 1.15, 2.2, BRASS, true }, { 1.2, 2.6 }, { 0.8, 2.62, INK, true }, { 0.7, 2.2 } }, 14, SLATE)
+	b:ball(C(0, 6.6, -1.4), V(1.5, 1.6, 1.5), BRASS, 12)
+	b:box(C(0, 4.6, 3.6), V(4.8, 4.4, 4), 0.25, RED, { round = true })
+	b:box(C(0, 7.2, 3.6), V(5.6, 0.7, 5), 0.25, BLUE, { round = true })
+	for _, s in { -1, 1 } do
+		b:box(C(s * 2.42, 5.2, 3.6), V(0.2, 1.7, 2.1), 0.05, rgb(255, 232, 150))
+		b:drum(C(s * 1.5, 2.6, -5.9) * FWD, 0.5, 0.5, BRASS, 12, 0.1)
+		for i = 0, 2 do b:limb(V(s * (0.4 + i * 0.85), 2.1, -5.7), V(s * (0.2 + i * 0.7), 0.5, -7), 0.2, 0.2, RED, 6) end
+	end
+	b:cut(C(0, 6.4, 1.52), Kit.star(0.7), 0.2, 0.04, YELLOW)
+end
+local function wagon(b, color)
+	b:box(C(0, 2, 0), V(4.4, 0.8, 8.4), 0.2, SLATE)
+	wheels(b, { -2.6, 2.6 }, 1.1)
+	b:box(C(0, 3.5, 0), V(5, 2.4, 8), 0.3, color, { round = true })
+	b:box(C(0, 4.55, 0), V(5.3, 0.5, 8.3), 0.15, CREAM)
+	b:drum(C(0, 2, -4.6) * FWD, 0.35, 0.9, BRASS, 8)
+end
+function P.TrainCoal(b)
+	wagon(b, GREEN)
+	for i = 0, 8 do b:ball(C((i % 3 - 1) * 1.45, 4.9 + (i * 7 % 4) * 0.12, (i // 3 - 1) * 2.4) * A(i, i * 2, 0), V(1.9, 1.5, 2.3), if i % 2 == 0 then INK else SLATE, 7) end
+end
+function P.TrainToys(b)
+	wagon(b, ORANGE)
+	b:box(C(-1, 5.8, -2) * A(0, 0.3, 0.1), V(2.2, 2.2, 2.2), 0.3, BLUE, { round = true })
+	b:ball(C(1.1, 5.7, -1.6), 1.35, YELLOW, 14)
+	b:box(C(0.7, 5.8, 1.6) * A(0.1, -0.4, 0), V(2.4, 2.2, 2.4), 0.3, RED, { round = true })
+	b:ball(C(-1.2, 5.7, 1.4), 1.2, PINK, 14)
+end
+-- 11 long, 6 wide: three rail lengths of it cross under the squad without bumping.
+function P.Track(b)
+	for i = 0, 3 do b:box(C(0, 0.12, -4.125 + i * 2.75), V(6, 0.24, 1.2), 0.08, rgb(160, 104, 62)) end
+	for _, s in { -1, 1 } do b:box(C(s * 1.9, 0.33, 0), V(0.5, 0.3, 11), 0.08, STEEL) end
+end
+function P.Signal(b) -- 12 tall, one lamp lit
+	b:lathe(C(), { { 1.3, 0 }, { 1.3, 0.4 }, { 0.5, 0.9 } }, 14, SLATE)
+	for i = 0, 3 do b:drum(C(0, 1.6 + i * 1.9, 0), 0.34, 1.92, if i % 2 == 0 then RED else CREAM, 10, 0.03) end
+	b:box(C(0, 9.8, 0), V(2.3, 4.4, 1.3), 0.35, SLATE, { round = true })
+	b:drum(C(0, 10.8, -0.75) * FWD, 0.72, 0.3, rgb(120, 40, 44), 14, 0.08)
+	b:drum(C(0, 8.9, -0.75) * FWD, 0.72, 0.34, rgb(110, 255, 130), 14, 0.08, { glow = true })
+	for _, y in { 11.5, 9.6 } do b:box(C(0, y, -1.1), V(1.9, 0.2, 0.9), 0.06, SLATE) end
+end
+function P.CrossSign(b) -- the warning cross at a level crossing
+	b:drum(C(0, 3.4, 0), 0.28, 6.8, STEEL, 10)
+	for _, s in { -1, 1 } do
+		b:box(C(0, 7, 0) * A(0, 0, s * 0.8), V(5.4, 1.1, 0.35), 0.1, CREAM)
+		for _, e in { -1, 1 } do b:box(C(0, 7, -0.03) * A(0, 0, s * 0.8) * C(e * 2.1, 0, 0), V(1.1, 1.14, 0.36), 0.05, RED) end
+	end
+	b:box(C(0, 4.6, 0), V(3, 1.1, 0.5), 0.15, SLATE)
+	for _, s in { -1, 1 } do b:drum(C(s * 0.8, 4.6, -0.3) * FWD, 0.42, 0.3, rgb(255, 70, 60), 12, 0.05, { glow = true }) end
+end
+function P.Station(b) -- 24 wide, 19 tall, clock tower in the middle, front toward -Z
+	b:box(C(0, 0.6, -1.5), V(25, 1.2, 14), 0.2, BEECH)
+	b:box(C(0, 4.6, 1), V(22, 7, 8), 0.25, CREAM)
+	for i = 0, 5 do local x = -9 + i * 3.6 if math.abs(x) > 2 then
+		b:box(C(x, 4.6, -3.05), V(1.9, 3, 0.3), 0.08, BLUE) b:box(C(x, 6.3, -3.1), V(2.4, 0.5, 0.5), 0.08, RED)
+	end end
+	for _, s in { -1, 1 } do b:cut(C(s * 6.9, 8, 1) * SIDE, { { -5.2, 0 }, { 5.2, 0 }, { 0, 3.6 } }, 9.4, 0.15, RED) end
+	b:box(C(0, 7.6, 0), V(5.6, 14, 7), 0.25, BEECH)
+	b:box(C(0, 3.2, -3.6), V(2.8, 4.6, 0.4), 0.1, RED)
+	b:drum(C(0, 11.3, -3.55) * FWD, 1.9, 0.4, CREAM, 20, 0.08) b:lathe(C(0, 11.3, -3.6) * FWD, { { 2.15, -0.2 }, { 2.15, 0.12 } }, 20, BRASS)
+	b:box(C(0, 11.8, -3.95), V(0.28, 1.4, 0.16), 0.03, INK) b:box(C(0.45, 11.3, -3.95), V(1.1, 0.26, 0.16), 0.03, INK)
+	b:lathe(C(0, 14.5, 0) * A(0, math.pi / 4, 0), { { 5, 0 }, { 0.3, 4.4 }, { 0, 4.5 } }, 4, RED) b:ball(C(0, 19, 0), 0.5, BRASS, 10)
+	for i = 0, 5 do local x = -10.5 + i * 4.2 b:drum(C(x, 3.3, -7.6), 0.26, 4.4, SLATE, 8) end
+	b:box(C(0, 5.7, -6), V(24, 0.5, 5), 0.12, GREEN)
+	for i = 0, 7 do b:box(C(-10.5 + i * 3, 5.75, -6), V(1.5, 0.52, 5.06), 0.05, CREAM) end
+end
+function P.WaterTower(b) -- 17 tall
+	for _, x in { -1, 1 } do for _, z in { -1, 1 } do b:limb(V(x * 3, 0, z * 3), V(x * 2.2, 8, z * 2.2), 0.4, 0.4, rgb(186, 126, 72), 8) end end
+	b:box(C(0, 4, 0), V(5.6, 0.4, 5.6), 0.1, BEECH)
+	b:lathe(C(0, 8, 0), { { 3.6, 0 }, { 3.7, 0.4 }, { 3.7, 5.4, BRASS, true }, { 3.8, 5.6 }, { 4.2, 5.8, RED, true }, { 0.4, 8.6 }, { 0, 8.8 } }, 18, rgb(210, 150, 92))
+	for _, y in { 9.4, 12 } do b:lathe(C(0, y, 0), { { 3.82, 0 }, { 3.82, 0.4 } }, 18, SLATE) end
+	b:limb(V(0, 9, -3.4), V(0, 7.6, -6), 0.45, 0.45, SLATE, 10)
+end
+function P.Windmill(b) -- 22 tall landmark
+	b:lathe(C(), { { 5, 0, BEECH }, { 4.9, 1.4, CREAM, true }, { 3.3, 12.6, RED, true }, { 3.8, 12.8 }, { 2.4, 15.4 }, { 0, 16.2 } }, 10, BEECH)
+	b:box(C(0, 2.6, -4.5) * A(0.13, 0, 0), V(2.2, 4, 0.6), 0.12, BLUE)
+	for _, y in { 7, 10.4 } do b:drum(C(0, y, -4.95 + y * 0.12) * FWD, 0.75, 0.4, BLUE, 12, 0.06) end
+	b:drum(C(0, 13.6, -4) * FWD, 0.8, 2, BRASS, 12, 0.12)
+	for i = 0, 3 do
+		local at = C(0, 13.6, -4.7) * A(0, 0, i * math.pi / 2 + 0.4)
+		b:box(at * C(0, 4.4, 0), V(0.4, 8.4, 0.3), 0.06, rgb(186, 126, 72))
+		b:box(at * C(0.95, 5.2, 0.05), V(1.7, 6.2, 0.2), 0.05, if i % 2 == 0 then YELLOW else CREAM)
+	end
+end
+function P.Tunnel(b) -- a felt hill with a stone mouth, 22 wide, 14 tall
+	b:ball(C(0, 1.5, 1), V(11, 12, 8.5), rgb(108, 190, 92), 18, { warp = function(q) return V(q.X, math.max(q.Y, -1.5), q.Z) end })
+	b:ball(C(-7, 0.6, 2.5), V(6.5, 6.4, 6), rgb(88, 170, 84), 14, { warp = function(q) return V(q.X, math.max(q.Y, -0.6), q.Z) end })
+	b:drum(C(0, 3, -5.8) * FWD, 3.1, 5, INK, 18, 0.1) b:box(C(0, 1.6, -5.8), V(6.2, 3.2, 5), 0.1, INK)
+	for i = 0, 8 do
+		local a = math.pi * i / 8
+		b:box(C(math.cos(a) * 3.8, 3 + math.sin(a) * 3.8, -7.4) * A(0, 0, a), V(1.5, 1.45, 2.2), 0.2, if i % 2 == 0 then rgb(206, 198, 190) else rgb(178, 172, 170))
+	end
+	for _, s in { -1, 1 } do b:box(C(s * 3.8, 1.3, -7.4), V(1.6, 2.6, 2.3), 0.2, rgb(190, 184, 180)) end
+end
+function P.Bench(b)
+	for _, x in { -2, 2 } do b:box(C(x, 0.8, 0), V(0.4, 1.6, 1.8), 0.08, SLATE) end
+	for i = 0, 2 do b:box(C(0, 1.7, -0.6 + i * 0.6), V(5.4, 0.25, 0.5), 0.06, BEECH) end
+	for i = 0, 1 do b:box(C(0, 2.5 + i * 0.75, 0.95), V(5.4, 0.6, 0.25), 0.06, BEECH) end
+	b:box(C(-3.9, 1, 0.2) * A(0, 0.2, 0), V(1.4, 1.9, 2.3), 0.25, ORANGE, { round = true }) b:box(C(-3.9, 2.1, 0.2) * A(0, 0.2, 0), V(0.3, 0.4, 1), 0.08, SLATE)
+end
+function P.Barrels(b)
+	for i, q in { { -1.6, 0 }, { 1.6, 0.4 }, { 0.1, 2.6 } } do
+		b:lathe(C(q[1], 0, q[2]), { { 1.2, 0 }, { 1.5, 1.5 }, { 1.2, 3 } }, 14, if i == 2 then RED elseif i == 1 then BEECH else BLUE)
+		for _, y in { 0.7, 2 } do b:lathe(C(q[1], y, q[2]), { { 1.46, 0 }, { 1.46, 0.3 } }, 14, SLATE) end
+	end
+end
+-- A bridge of toy planks on two beams: 22 long, 14.6 wide, top at y = 0.
+function P.PlankBridge(b)
+	for i = 0, 10 do b:box(C(0, -0.4, -9.95 + i * 1.99), V(14.6, 0.8, 1.86), 0.12, if i % 3 == 0 then rgb(222, 168, 104) elseif i % 3 == 1 then BEECH else rgb(230, 184, 124)) end
+	for _, s in { -1, 1 } do b:box(C(s * 5.4, -1.5, 0), V(1.4, 1.6, 21.9), 0.2, RED) end
+end
 return P
 end

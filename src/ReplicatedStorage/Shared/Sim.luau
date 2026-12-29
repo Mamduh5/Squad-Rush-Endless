@@ -10,7 +10,7 @@ Sim.__index = Sim
 
 export type Enemy = {
 	id: number, x: number, z: number, hp: number, max: number, bite: number, role: string, speed: number, drift: number,
-	radius: number, boss: boolean, offset: number, top: number,
+	radius: number, boss: boolean, skull: boolean, offset: number, top: number,
 	state: string, clock: number, attacks: number, slams: number, chain: number, lanes: { number }, half: number, tell: number, raged: boolean,
 }
 export type Event = { kind: string, [string]: any }
@@ -115,7 +115,7 @@ local function addEnemy(self: any, spec: any, z: number)
 	local enemy: Enemy = {
 		role = if spec.boss then "boss" else spec.role, speed = role.speed, drift = role.drift,
 		id = spec.id, x = spec.x, z = z, hp = spec.hp, max = spec.hp, bite = spec.bite,
-		radius = spec.radius, boss = spec.boss == true, offset = spec.offset or 0, top = z,
+		radius = spec.radius, boss = spec.boss == true, skull = spec.skull == true, offset = spec.offset or 0, top = z,
 		state = "walk", clock = 0, attacks = 0, slams = 0, chain = 0, lanes = {}, half = 0, tell = 0, raged = false, -- only the boss uses these
 	}
 	table.insert(self.enemies, enemy)
@@ -342,7 +342,7 @@ local function moveTank(self: any, dt: number)
 		if shell.time <= 0 then
 			self.shell = nil
 			self:emit({ kind = "tankHit", x = shell.x, z = shell.z })
-			blast(self, shell.x, shell.z, T.splash, shell.damage, 1, false)
+			blast(self, shell.x, shell.z, T.splash, shell.damage, T.armor, false)
 			if self.status == "win" then
 				return
 			end
@@ -601,6 +601,12 @@ local function crossRoad(self: any)
 		if crate.state == "up" then
 			if math.abs(crate.x - self.x) < width * (if crate.wall then 0.45 else 0.8) + crate.half and crate.z > self.z - 1 then
 				crate.state = "crashed"
+				if not crate.wall and crate.hp < crate.max * 0.5 then
+					-- Nearly open: it bursts as they run into it and still pays half.
+					crate.hp, crate.value = 0, if crate.reward == "army" then math.max(1, math.floor(crate.value / 2)) else crate.value / 2
+					damageCrate(self, crate, 0, crate.x)
+					continue
+				end
 				for _, other in self.crates do -- a wall hurts once, however much of it is touched
 					if crate.wall and other.wall == crate.wall and other.state == "up" then
 						other.state = "missed"
@@ -632,7 +638,7 @@ function Sim.limits(self: any): (number, number)
 	local low, high = -HALF + room, HALF - room
 	local road = self.layout.roads[self.nextRoad]
 	if road then
-		local k = math.clamp((self.z - (road.from - R.nose - R.funnel)) / R.funnel, 0, 1)
+		local k = math.clamp((self.z - (road.from - math.max(R.nose, Rules.lead(self.army, self.tank ~= nil) - 2) - R.funnel)) / R.funnel, 0, 1)
 		if self.z > road.to + R.tail then
 			self.nextRoad += 1
 			self.side = 0

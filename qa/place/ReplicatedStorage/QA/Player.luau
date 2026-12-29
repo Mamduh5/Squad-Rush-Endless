@@ -103,8 +103,10 @@ if args.walk then
 	return "walking"
 end
 local units, props, effects = workspace:WaitForChild("Units"), workspace:WaitForChild("Props"), workspace:WaitForChild("Effects")
-local countGui = player.PlayerGui:WaitForChild("Count")
-local countText = countGui:FindFirstChildWhichIsA("TextLabel", true)
+local countPill = play:WaitForChild("Count")
+local countText = countPill:FindFirstChildWhichIsA("TextLabel", true)
+-- The avatar runs in front of its squad.
+local function squadAt() local m = workspace:FindFirstChild("Leader") return if m and m.PrimaryPart then m.PrimaryPart.Position + Vector3.new(0, 0, 6) else Vector3.zero end
 
 local held, finger = 0, nil
 local function hold(direction)
@@ -116,7 +118,7 @@ local function hold(direction)
 end
 -- Steers with the chosen device, judging distance from what is on screen.
 local function steerTo(x)
-	local squad = countGui.Adornee.Position
+	local squad = squadAt()
 	local size = camera.ViewportSize
 	if device == "keys" then
 		local d = x - squad.X
@@ -153,8 +155,8 @@ local function letGo()
 end
 
 local function decide(state)
-	local squad = countGui.Adornee.Position -- the number trails the squad
-	local z, x = squad.Z - 6, squad.X
+	local squad = squadAt()
+	local z, x = squad.Z - 4, squad.X
 	local goal, near = x, 80
 	-- A painted danger zone comes before everything else.
 	local zones = {}
@@ -211,6 +213,7 @@ local function decide(state)
 		if m == state.fork and fork and z - fork.Position.Z <= -62 then state.lane = nil end
 	end
 	for _, m in props:GetChildren() do
+		if not m:IsA("Model") then continue end
 		local box, size = m:GetBoundingBox()
 		if m.Name:find("^Row") then
 			local d = z - m:GetChildren()[1].Position.Z
@@ -250,7 +253,7 @@ local function decide(state)
 		end
 	end
 	local n = number(countText.Text) or 1
-	local width = ((if n <= 2 then n elseif n <= 6 then 3 elseif n <= 12 then 4 elseif n <= 20 then 5 else 6) - 1) / 2 * 1.75 + 0.6
+	local width = ((if n <= 2 then n elseif n <= 6 then 3 elseif n <= 12 then 4 elseif n <= 20 then 5 else 6) - 1) / 2 * 1.75 + 0.8
 	if state.lane then goal = state.lane * math.clamp(goal * state.lane, 4.4, 8) end
 	for _, s in solid do
 		local clear = s[2] + width * 0.8 + 0.8
@@ -300,7 +303,7 @@ task.spawn(function()
 			if os.clock() - t0 > 200 then note("PROBLEM stage never ended: " .. label) return end
 			if dt > 0.1 then table.insert(hitches, string.format("%.1fs:%dms", os.clock() - t0, dt * 1000)) end
 			peak = math.max(peak, number(countText.Text) or 0)
-			if not args.still and os.clock() > next and countGui.Enabled then
+			if not args.still and os.clock() > next and countPill.Visible then
 				next = os.clock() + 0.1
 				steerTo(decide(state))
 			end

@@ -51,7 +51,7 @@ local GAIT: { [string]: { number } } = {
 }
 local SHADOW = { runner = 2.2, heavy = 3.7 }
 local KEY = C(0, 2.0, 0.75) * A(0.42, 0, 0) -- where the Brute's wind-up key sits
-Units.SCALE = { grunt = 1.32, runner = 1.4, heavy = 1.6, boss = 2.9, king = 3.1 }
+Units.SCALE = { grunt = 1.32, runner = 1.4, heavy = 1.6, boss = 3.6, king = 3.9 }
 Units.elite = false -- an elite stage's Brute wears a crown
 
 local pools: { [string]: { any } } = {}
@@ -70,7 +70,7 @@ local function newRig(kind: string): any
 		p.CastShadow = big
 		p.CFrame = HIDDEN
 		p.Parent = folder
-		table.insert(rig.pieces, { part = p, role = role, pivot = C(pivot), rest = C(-pivot) * (rest.Rotation + rest.Position * scale) })
+		table.insert(rig.pieces, { part = p, role = role, pivot = C(pivot), rest = C(-pivot) * (rest.Rotation + rest.Position * scale), full = p.Size, pivot1 = pivot, rest1 = rest.Rotation + rest.Position * scale })
 		if role == "body" then
 			rig.body = p
 			if CROWD[kind] then
@@ -91,21 +91,60 @@ local function newRig(kind: string): any
 		disc.Anchored, disc.CanCollide, disc.CanQuery, disc.CanTouch, disc.CastShadow = true, false, false, false, false
 		disc.CFrame = HIDDEN
 		disc.Parent = folder
-		table.insert(rig.pieces, { part = disc, role = "shadow", lift = 0.04 + Units.made % 8 * 0.006 })
+		table.insert(rig.pieces, { part = disc, role = "shadow", lift = 0.04 + Units.made % 8 * 0.006, full = disc.Size })
 	end
 	Units.made += 1
 	return rig
 end
 
-function Units.take(kind: string): any
+-- Soldiers of a big army are drawn a little smaller.
+local function resize(rig: any, size: number)
+	if rig.size == size or (not rig.size and size == 1) then
+		return
+	end
+	rig.size = size
+	for _, piece in rig.pieces do
+		piece.part.Size = if piece.role == "shadow" then V(0.04, piece.full.Y * size, piece.full.Z * size) else piece.full * size
+		if piece.pivot1 then
+			local pivot = piece.pivot1 * size
+			piece.pivot, piece.rest = C(pivot), C(-pivot) * (piece.rest1.Rotation + piece.rest1.Position * size)
+		end
+	end
+end
+
+function Units.take(kind: string, size: number?): any
 	local pool = pools[kind]
 	local rig = pool and table.remove(pool)
-	return rig or newRig(kind)
+	if not rig and Rules.WEAPONS[kind] then
+		-- Another weapon's soldier only needs new arms.
+		for name in Rules.WEAPONS do
+			if pools[name] and #pools[name] > 0 then
+				rig = table.remove(pools[name])
+				resize(rig, 1)
+				local fresh = Assets[KINDS[kind].arms]:Clone()
+				local rest: CFrame = fresh:GetAttribute("Rest")
+				fresh.CastShadow, fresh.CFrame, fresh.Parent = false, HIDDEN, folder
+				for _, piece in rig.pieces do
+					if piece.role == "arms" then
+						piece.part:Destroy()
+						piece.part, piece.full = fresh, fresh.Size
+						piece.rest1 = rest
+						piece.rest = C(-piece.pivot1) * rest
+					end
+				end
+				rig.kind = kind
+				break
+			end
+		end
+	end
+	rig = rig or newRig(kind)
+	resize(rig, size or 1)
+	return rig
 end
 
 -- Build the pools a few models per frame, so the first stage does not stutter.
 function Units.warm(gun: string)
-	for _, want in { { gun, Rules.MAX_VISIBLE + 8 }, { "grunt", 40 }, { "runner", 16 }, { "heavy", 7 }, { "boss", 1 } } do
+	for _, want in { { gun, Rules.MAX_VISIBLE + 4 }, { "grunt", 40 }, { "runner", 16 }, { "heavy", 7 }, { "boss", 1 } } do
 		local kind = want[1]
 		for i = 1, want[2] do
 			Units.give(newRig(kind))
@@ -185,7 +224,7 @@ end
 local squad: { any } = {}
 local weapon = "rifle"
 local falling: { any } = {}
-local MAX_FALLING = 30
+local MAX_FALLING = 34
 local tank: any = nil
 Units.squad = squad
 Units.escort = 0 -- 0 without a tank, 1 once it has taken its place
@@ -193,7 +232,7 @@ Units.escort = 0 -- 0 without a tank, 1 once it has taken its place
 -- Standards show an army that is larger than what is drawn: one more each time it doubles.
 local flags: { any } = {}
 local MAX_FLAGS = 8
-local BEARERS = { 2, 5, 1, 6, 8, 11, 7, 12 }
+local BEARERS = { 1, 2, 9, 10, 25, 28, 41, 44 }
 local function setFlags(count: number)
 	count = math.min(count, MAX_FLAGS)
 	while #flags < count do
@@ -235,14 +274,19 @@ end
 function Units.setCount(army: number, instant: boolean?, wait: number?)
 	local want = math.min(army, Rules.MAX_VISIBLE)
 	local late = wait or 0
+	local size = Rules.stature(want)
+	local each = math.min(0.04, 0.6 / math.max(1, want - #squad)) -- a crowd arrives within half a second
+	for _, s in squad do
+		resize(s.rig, size)
+	end
 	while #squad < want do
 		local i = #squad + 1
 		local x, z = Rules.slot(i, want, tank ~= nil)
 		table.insert(squad, {
-			rig = Units.take(weapon), x = x, z = if instant then z else z + 2.5, phase = (i * 0.37) % 1 * 1.1,
-			grow = if instant then 1 else -late, kick = 0, hop = 0,
+			rig = Units.take(weapon, size), x = x, z = if instant then z else z + 2.5, phase = (i * 0.37) % 1 * 1.1,
+			grow = if instant then 1 else -late, kick = 0, hop = 0, side = if x < 0 then -1 else 1,
 		})
-		late += 0.04 -- recruits hop in one after another
+		late += each -- recruits hop in one after another
 	end
 	while #squad > want do
 		Units.give(table.remove(squad).rig)
@@ -264,7 +308,7 @@ function Units.casualties(count: number, armyAfter: number, near: number, root: 
 		return -- an earlier hit in the same step already took the last soldier
 	end
 	local before = armyAfter + count
-	local lost = math.clamp(math.ceil(drawn * count / math.max(1, before)), 1, math.min(12, drawn))
+	local lost = math.clamp(math.ceil(drawn * count / math.max(1, before)), 1, math.min(16, drawn))
 	for _ = 1, lost do
 		local best, score = nil, math.huge
 		for i, s in squad do
@@ -275,7 +319,8 @@ function Units.casualties(count: number, armyAfter: number, near: number, root: 
 		end
 		if best then
 			local s = table.remove(squad, best)
-			fall(s.rig, root * C(s.x, 0, s.z), V(math.random(-6, 6), 13, 10))
+			-- They tumble out to the side, where they are seen, not under the others.
+			fall(s.rig, root * C(s.x, 0, s.z), V((if s.x + math.random() - 0.5 < 0 then -1 else 1) * math.random(9, 15), 20, math.random(-8, 2)))
 		end
 	end
 	Units.setCount(armyAfter, false, 0.3) -- a gap stays open for a moment before others step in
@@ -283,7 +328,7 @@ end
 
 -- The first ranks do the shooting. Slots are counted from the front.
 function Units.recoil()
-	for i = 1, math.min(#squad, 12) do
+	for i = 1, math.min(#squad, 20) do
 		if math.random() < 0.7 then
 			squad[i].kick = 1
 		end
@@ -335,7 +380,7 @@ function Units.drawSquad(root: CFrame, dt: number, lean: number, mode: string, c
 		local drop = if s.grow < 0 then -400 else math.sin(fresh * math.pi) * 2.6 + (if s.hop > 0 and s.hop < 1 then math.sin(s.hop * math.pi) * 1.1 else 0)
 		local ground = if mode == "cheer" then bob else 0
 		local aim = if mode == "cheer" then 0.42 + math.sin(clock * 9 + s.phase) * 0.3 elseif mode == "run" then math.sin(clock * 13 + s.phase) * 0.05 + s.kick * 0.2 else s.kick * 0.2
-		pose(s.rig, root * C(s.x, drop + ground, s.z + s.kick * 0.16 + fresh * 3) * A(0, 0, -lean), swing, if mode == "cheer" then 0 else bob, tilt, aim)
+		pose(s.rig, root * C(s.x + s.side * fresh * 5, drop + ground, s.z + s.kick * 0.16 + fresh * 2) * A(0, 0, -lean), swing, if mode == "cheer" then 0 else bob, tilt, aim)
 	end
 	for i, f in flags do
 		local s = squad[BEARERS[i]] or squad[1]
@@ -347,7 +392,7 @@ end
 
 ------------------------------------------------------------------------- tank
 -- One support tank. It rolls in from behind and takes the front of the formation, soldiers on both sides.
-local TANK = 0.86
+local TANK = 1.05
 local MOUNT, BREECH = V(0, 2.1, 0.1) * TANK, V(0, 2.78, -1.6) * TANK
 function Units.setTank(on: boolean, instant: boolean?)
 	if on and not tank then
@@ -467,6 +512,20 @@ function Units.drawEnemies(list: { any }, alpha: number, dt: number, clock: numb
 			local kind = if not e.boss then e.role elseif Units.elite then "king" else "boss"
 			view = { rig = Units.take(kind), phase = (e.id * 1.7) % 6.28, x = e.x, z = e.z, age = 0, push = 0, seen = 0, lift = 0, lean = 0 }
 			enemies[e.id] = view
+			if e.skull then
+				-- The leader of a pack that is stronger than it is worth.
+				local gui = Instance.new("BillboardGui")
+				gui.Size, gui.StudsOffsetWorldSpace, gui.LightInfluence = UDim2.fromScale(4.4, 4.4), V(0, 7.5, 0), 0
+				local t = Instance.new("TextLabel")
+				t.Size, t.BackgroundColor3, t.Text, t.TextScaled = UDim2.fromScale(1, 1), Color3.fromRGB(224, 38, 46), "💀", true
+				t.Parent = gui
+				Instance.new("UICorner", t).CornerRadius = UDim.new(0.5, 0)
+				local edge = Instance.new("UIStroke")
+				edge.ApplyStrokeMode, edge.Color, edge.Thickness = Enum.ApplyStrokeMode.Border, Color3.new(1, 1, 1), 3
+				edge.Parent = t
+				gui.Name, gui.Adornee, gui.Parent = "Skull", view.rig.body, folder
+				view.skull = gui
+			end
 		end
 		view.seen = clock
 		view.age += dt
@@ -516,6 +575,9 @@ function Units.drawEnemies(list: { any }, alpha: number, dt: number, clock: numb
 	end
 	for id, view in enemies do
 		if view.seen ~= clock then
+			if view.skull then
+				view.skull:Destroy()
+			end
 			Units.give(view.rig)
 			enemies[id] = nil
 		end
@@ -551,12 +613,18 @@ function Units.killEnemy(id: number, x: number, z: number, boss: boolean, squash
 	local view = enemies[id]
 	if view then
 		enemies[id] = nil
+		if view.skull then
+			view.skull:Destroy()
+		end
 		fall(view.rig, C(x, 0, -z) * A(0, math.pi, 0), if boss then V(0, 9, -7) elseif idle then V(0, 5, -3) elseif view.rig.kind == "heavy" then V(math.random(-2, 2), 8, -8) elseif squashed then V(math.random(-9, 9), 13, -5) else V((math.random() * 2 - 1) * (if push then push.X else 5), if push then push.Y else 12, -(if push then push.Z else 17)), boss)
 	end
 end
 
 function Units.clearEnemies()
 	for id, view in enemies do
+		if view.skull then
+			view.skull:Destroy()
+		end
 		Units.give(view.rig)
 		enemies[id] = nil
 	end
@@ -572,7 +640,7 @@ function Units.drawFalling(dt: number)
 		f.time += dt
 		local t = f.time
 		cool(f.rig, dt)
-		local life = if f.heavy then 2.2 else 0.85
+		local life = if f.heavy then 2.2 else 0.95
 		if t > life then
 			table.remove(falling, i)
 			Units.give(f.rig)

@@ -11,17 +11,17 @@ Effects.root = folder
 Effects.shake = 0
 
 ------------------------------------------------------------------ tracers
-local TRACERS = 110
+local TRACERS = 130
 local tracers: { BasePart }, frames: { CFrame } = {}, {}
 local shown = 0
 -- size and colour of a shot; muzzle: size and colour of the flash; hit: sparks per hit, their speed;
 -- throw: how a kill is flung (sideways, up, back).
 local STYLE: { [string]: any } = {
-	rifle = { size = V(0.34, 0.34, 3.2), color = rgb(255, 158, 40), flash = 2, tint = rgb(255, 196, 80), hits = 3, speed = 16, throw = V(4, 11, 13) },
-	shotgun = { size = V(0.55, 0.55, 0.8), color = rgb(255, 92, 60), flash = 4.2, tint = rgb(255, 140, 60), hits = 4, speed = 24, throw = V(9, 15, 27) },
-	machinegun = { size = V(0.28, 0.28, 2.2), color = rgb(255, 232, 80), flash = 1.7, tint = rgb(255, 240, 150), hits = 2, speed = 13, throw = V(3, 8, 9), shells = true },
-	sniper = { size = V(0.26, 0.26, 17), color = rgb(96, 236, 255), flash = 3.4, tint = rgb(150, 240, 255), hits = 9, speed = 30, throw = V(2, 9, 34) },
-	rocket = { size = V(0.8, 0.8, 1.9), color = rgb(240, 74, 48), flash = 3, tint = rgb(255, 170, 90), hits = 0, speed = 10, throw = V(13, 24, 9), smoke = true },
+	rifle = { size = V(0.42, 0.42, 4.2), color = rgb(255, 116, 10), flash = 2.6, tint = rgb(255, 140, 30), hits = 3, speed = 16, throw = V(6, 22, 12) },
+	shotgun = { size = V(0.62, 0.62, 2.1), color = rgb(255, 92, 60), flash = 4.2, tint = rgb(255, 140, 60), hits = 4, speed = 24, throw = V(12, 24, 26) },
+	machinegun = { size = V(0.38, 0.38, 3.4), color = rgb(255, 150, 0), flash = 2.4, tint = rgb(255, 160, 30), hits = 2, speed = 13, throw = V(6, 19, 9), shells = true },
+	sniper = { size = V(0.34, 0.34, 18), color = rgb(20, 130, 255), flash = 3.6, tint = rgb(90, 190, 255), hits = 9, speed = 30, throw = V(4, 18, 34) },
+	rocket = { size = V(0.8, 0.8, 1.9), color = rgb(240, 74, 48), flash = 3, tint = rgb(255, 170, 90), hits = 0, speed = 10, throw = V(16, 30, 9), smoke = true },
 }
 local style = STYLE.rifle
 local sinceSmoke, sinceShell = 0, 0
@@ -110,7 +110,7 @@ end
 
 -- Defeated wind-ups burst into red plastic and brass springs, never into anything alive.
 local SPRINGS = ColorSequence.new({ ColorSequenceKeypoint.new(0, rgb(255, 84, 66)), ColorSequenceKeypoint.new(0.5, rgb(255, 204, 64)), ColorSequenceKeypoint.new(1, rgb(200, 206, 220)) })
-local brass: Emitter, trail: Emitter, muzzle: Emitter, spark: Emitter, puff: Emitter, goo: Emitter, chips: Emitter, stars: Emitter, blast: Emitter, rubble: Emitter
+local brass: Emitter, trail: Emitter, muzzle: Emitter, spark: Emitter, puff: Emitter, goo: Emitter, chips: Emitter, stars: Emitter, blast: Emitter, rubble: Emitter, paper: Emitter
 
 ------------------------------------------------------------ floating numbers
 local labels: { any } = {}
@@ -250,7 +250,12 @@ end
 local coins: { any } = {}
 local nextCoin = 1
 
-function Effects.coin(from: Vector3)
+local lastCoin = 0
+function Effects.coin(from: Vector3, always: boolean?)
+	if not always and os.clock() - lastCoin < 0.13 then
+		return -- a few flying coins tell the story; the counter has the true sum
+	end
+	lastCoin = os.clock()
 	local c = coins[nextCoin]
 	nextCoin = nextCoin % #coins + 1
 	c.from, c.time, c.side = from, 0, math.random() * 4 - 2
@@ -310,8 +315,8 @@ function Effects.init()
 		Lifetime = NumberRange.new(0.12, 0.26), Speed = NumberRange.new(9, 20), SpreadAngle = Vector2.new(180, 180), Drag = 5,
 	})
 	goo = makeEmitter(10, {
-		Texture = "rbxasset://textures/particles/SquareParticle.png", Color = SPRINGS, Size = sequence(0.62, 0.5, 0),
-		Lifetime = NumberRange.new(0.35, 0.6), Speed = NumberRange.new(9, 19), SpreadAngle = Vector2.new(70, 70), Acceleration = V(0, -50, 0),
+		Texture = "rbxasset://textures/particles/SquareParticle.png", Color = SPRINGS, Size = sequence(0.95, 0.8, 0),
+		Lifetime = NumberRange.new(0.4, 0.7), Speed = NumberRange.new(9, 19), SpreadAngle = Vector2.new(70, 70), Acceleration = V(0, -50, 0),
 		Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-300, 300), LightInfluence = 0.4,
 	})
 	puff = makeEmitter(12, {
@@ -327,6 +332,11 @@ function Effects.init()
 		Texture = square, Color = ColorSequence.new(rgb(255, 236, 190), rgb(222, 168, 104)), Size = sequence(0.7, 0.5, 0),
 		Lifetime = NumberRange.new(0.35, 0.6), Speed = NumberRange.new(10, 22), SpreadAngle = Vector2.new(60, 60), Acceleration = V(0, -60, 0),
 		Rotation = NumberRange.new(0, 360), LightInfluence = 0.7,
+	})
+	paper = makeEmitter(3, {
+		Texture = square, Color = ColorSequence.new(rgb(96, 184, 255)), Size = sequence(0.7, 0.6, 0), Transparency = sequence(0, 0.2, 1),
+		Lifetime = NumberRange.new(0.4, 0.75), Speed = NumberRange.new(12, 26), SpreadAngle = Vector2.new(80, 80), Acceleration = V(0, -40, 0),
+		Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-500, 500),
 	})
 	stars = makeEmitter(6, {
 		Texture = star, Color = ColorSequence.new(rgb(150, 235, 255), rgb(90, 160, 255)), LightEmission = 0.8, Size = sequence(1.3, 0),
@@ -344,7 +354,7 @@ function Effects.init()
 		ring.Shape = Enum.PartType.Cylinder
 		rings[i] = { part = ring, time = 9 }
 	end
-	for i = 1, 12 do
+	for i = 1, 20 do
 		local c = game.ReplicatedStorage:WaitForChild("Toy"):WaitForChild("Coin"):Clone()
 		c.Size *= 0.8
 		c.CastShadow, c.CFrame = false, HIDDEN
@@ -358,7 +368,7 @@ end
 function Effects.dress()
 	local fat = 1 + (power - 1) * 0.8
 	for _, t in tracers do
-		t.Size, t.Color = V(style.size.X * fat, style.size.Y * fat, style.size.Z), style.color:Lerp(rgb(255, 255, 255), (power - 1) * 0.45)
+		t.Size, t.Color = V(style.size.X * fat, style.size.Y * fat, style.size.Z), style.color:Lerp(rgb(255, 40, 20), math.min(0.6, (power - 1) * 1.2))
 	end
 	for _, e in muzzle.emitters do
 		e.Size, e.Color = sequence(style.flash * fat, 0.2), ColorSequence.new(rgb(255, 250, 220), style.tint)
@@ -438,6 +448,16 @@ function Effects.crate(p: Vector3)
 	emit(chips, p, 22)
 	emit(stars, p, 16)
 	emit(puff, p, 5)
+end
+
+-- A gate bursts into paper confetti of its colour.
+function Effects.confetti(p: Vector3, color: Color3)
+	for _, e in paper.emitters do
+		e.Color = ColorSequence.new(color, color:Lerp(rgb(255, 255, 255), 0.6))
+	end
+	for x = -3, 3, 3 do
+		emit(paper, p + V(x, 0, 0), 9)
+	end
 end
 
 function Effects.crash(p: Vector3)

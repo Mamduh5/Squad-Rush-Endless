@@ -27,7 +27,7 @@ local place, horizon = "", nil :: BasePart?
 -- name, smallest and largest distance from the middle, length along the road
 local PLACES: { [string]: any } = {
 	bedroom = {
-		title = "Bedroom Floor", floor = -26, reach = 420,
+		floor = -26, reach = 420,
 		near = {
 			{ "ThingTree", 18.5, 23, 6 }, { "ThingTreePink", 18.5, 23, 6 }, { "ThingBlockA", 19, 23, 8 }, { "ThingBlockB", 19, 23, 8 },
 			{ "ThingBlockT", 19, 23, 8 }, { "ThingBlockY", 19, 23, 8 }, { "ThingBlockO", 19, 23, 8 }, { "ThingBlockS", 19, 23, 8 },
@@ -46,7 +46,7 @@ local PLACES: { [string]: any } = {
 		},
 	},
 	desk = {
-		title = "Study Desk", floor = -74, reach = 92,
+		floor = -74, reach = 92,
 		near = {
 			{ "PenPot", 22, 24, 9 }, { "Mug", 22, 24, 10 }, { "Eraser", 20.5, 23, 9 }, { "Sticky", 21, 24, 8 }, { "Sharpener", 20, 23, 9 },
 			{ "Glue", 19.5, 23, 6 }, { "Clip", 19.5, 22, 6 }, { "ThingCrayonRed", 19.5, 23, 12 }, { "ThingCrayonGreen", 19.5, 23, 12 }, { "ThingDominoes", 20.5, 23, 12 },
@@ -64,9 +64,41 @@ local PLACES: { [string]: any } = {
 		},
 	},
 }
-PLACES.railway = PLACES.bedroom
-World.PLACES = PLACES
-local ALIGNED = { ThingHouse = true, ThingHouseTeal = true, ThingFort = true, ThingBooks = true, BookRow = true, Calculator = true, Mug = true }
+PLACES.railway = {
+	floor = -26, reach = 420,
+	near = {
+		{ "Signal", 22, 24, 7 }, { "Barrels", 21.5, 24, 8 }, { "Bench", 21.5, 24, 8 }, { "CrossSign", 21.5, 23, 7 }, { "ThingTree", 21.5, 25, 6 },
+		{ "ThingTree", 21.5, 25, 6 }, { "ThingBlockR", 21.5, 24, 8 }, { "Barrels", 21.5, 24, 8 }, { "ThingSpool", 21.5, 24, 7 },
+	},
+	far = {
+		{ "Station", 38, 41, 26 }, { "WaterTower", 34, 40, 11 }, { "Windmill", 38, 43, 17 }, { "Tunnel", 38, 42, 24 }, { "ThingHouse", 34, 39, 15 },
+		{ "ThingHouseTeal", 34, 39, 15 }, { "TrainToys", 33, 36, 11 }, { "TrainCoal", 33, 36, 11 }, { "ThingTree", 31, 42, 7 }, { "ThingTree", 31, 42, 7 },
+	},
+	moods = {
+		{ clock = 10.4, bright = 2.6, haze = rgb(214, 236, 250), density = 0.2, road = rgb(232, 196, 142), mat = rgb(94, 176, 92), ground = rgb(122, 194, 104), wall = rgb(250, 214, 150), tint = rgb(255, 254, 246) },
+		{ clock = 17.1, bright = 2.6, haze = rgb(255, 204, 170), density = 0.24, road = rgb(226, 184, 134), mat = rgb(150, 160, 78), ground = rgb(176, 178, 92), wall = rgb(238, 150, 122), tint = rgb(255, 246, 234) },
+		{ clock = 17.55, bright = 1.9, haze = rgb(110, 132, 190), density = 0.24, road = rgb(222, 188, 146), mat = rgb(48, 120, 104), ground = rgb(66, 138, 112), wall = rgb(70, 92, 150), tint = rgb(240, 246, 255), dim = true },
+	},
+}
+-- Every stage crosses three stretches of its place, each with its own road and a gateway into it.
+local STRETCHES: { [string]: { any } } = {
+	bedroom = {
+		{ name = "PLAY MAT", line = rgb(255, 246, 222), edge = rgb(255, 246, 222) },
+		{ name = "CANDY LANE", road = rgb(150, 112, 176), line = rgb(255, 214, 236), edge = rgb(255, 170, 208) },
+		{ name = "MIDNIGHT MAT", road = rgb(58, 72, 124), line = rgb(255, 214, 92), edge = rgb(255, 214, 92) },
+	},
+	desk = {
+		{ name = "NOTEBOOK", line = rgb(128, 180, 236), edge = rgb(238, 96, 92) },
+		{ name = "CARDBOARD PASS", road = rgb(206, 162, 108), line = rgb(232, 200, 152), edge = rgb(142, 96, 58) },
+		{ name = "BLUEPRINT", road = rgb(52, 100, 180), line = rgb(122, 170, 232), edge = rgb(240, 246, 255) },
+	},
+	railway = {
+		{ name = "PLANK LINE", line = rgb(196, 152, 98), edge = rgb(206, 70, 60) },
+		{ name = "COBBLE TOWN", road = rgb(152, 158, 178), line = rgb(188, 194, 212), edge = rgb(250, 250, 250) },
+		{ name = "GRAND STATION", road = rgb(56, 116, 132), line = rgb(122, 182, 190), edge = rgb(255, 206, 70) },
+	},
+}
+local ALIGNED = { ThingHouse = true, ThingHouseTeal = true, ThingFort = true, ThingBooks = true, BookRow = true, Calculator = true, Mug = true, Station = true, Tunnel = true, Windmill = true, Signal = true, CrossSign = true, Bench = true }
 
 local function part(size: Vector3, cf: CFrame, color: Color3, parent: Instance, shape: Enum.PartType?): Part
 	local p = Instance.new("Part")
@@ -101,7 +133,8 @@ end
 
 local function stand(piece: any, name: string, x: number, z: number, turn: number, reach: number): MeshPart
 	local p = World.toy(name, C(), nil, root)
-	table.insert(piece.toys, { part = p, at = C(x, 0, 0) * A(0, turn, 0) * p:GetAttribute("Rest"), z = z, reach = reach })
+	local rest = p:GetAttribute("Rest")
+	table.insert(piece.toys, { part = p, at = C(x, 0, 0) * A(0, turn, 0) * rest, other = C(-x, 0, 0) * A(0, -turn, 0) * rest, z = z, reach = reach })
 	return p
 end
 
@@ -128,10 +161,10 @@ local ROADS: { [string]: (any, number) -> () } = {
 	bedroom = function(piece, index)
 		strip(piece, 0, 0, HALF * 2 + 2, 1, 0, PIECE, "road")
 		for i = 0, 3 do
-			strip(piece, 0, 0.05, 0.5, 0.1, i * 11 + 2.8, i * 11 + 8.2, rgb(255, 246, 222))
+			strip(piece, 0, 0.05, 0.5, 0.1, i * 11 + 2.8, i * 11 + 8.2, "line")
 		end
 		for _, side in { -1, 1 } do
-			strip(piece, side * (HALF + 0.55), 0.06, 0.55, 0.1, 0, PIECE, rgb(255, 246, 222))
+			strip(piece, side * (HALF + 0.55), 0.06, 0.55, 0.1, 0, PIECE, "edge")
 			for i = 0, 3 do
 				strip(piece, side * (HALF + 3.3), 0.25, 4.6, 1.3, i * 11, i * 11 + 11, "mat", if i % 2 == 0 then 0 else 0.22)
 			end
@@ -153,10 +186,10 @@ local ROADS: { [string]: (any, number) -> () } = {
 	desk = function(piece, index)
 		strip(piece, 0, 0, HALF * 2 + 2, 0.5, 0, PIECE, "road")
 		for i = 0, 7 do
-			strip(piece, 0, 0.04, HALF * 2 + 2, 0.08, i * 5.5 + 2.5, i * 5.5 + 2.8, rgb(128, 180, 236))
+			strip(piece, 0, 0.04, HALF * 2 + 2, 0.08, i * 5.5 + 2.5, i * 5.5 + 2.8, "line")
 		end
 		for _, side in { -1, 1 } do
-			strip(piece, side * (HALF + 0.3), 0.05, 0.4, 0.08, 0, PIECE, rgb(238, 96, 92))
+			strip(piece, side * (HALF + 0.3), 0.05, 0.4, 0.08, 0, PIECE, "edge")
 			strip(piece, side * (HALF + 3.6), -0.1, 5.4, 0.6, 0, PIECE, "mat")
 			strip(piece, side * (HALF + 5.7), 0, 0.35, 0.5, 0, PIECE, "mat", 0.4)
 			for i = 0, 3 do -- stitches of the pad
@@ -170,7 +203,25 @@ local ROADS: { [string]: (any, number) -> () } = {
 	end,
 }
 
-ROADS.railway = ROADS.bedroom
+-- Wide planks between two painted kerbs on a green rug, with a real toy track alongside.
+ROADS.railway = function(piece, index)
+	strip(piece, 0, 0, HALF * 2 + 2, 1, 0, PIECE, "road")
+	for i = 0, 7 do
+		strip(piece, 0, 0.04, HALF * 2 + 1, 0.08, i * 5.5 + 2.6, i * 5.5 + 2.95, "line")
+	end
+	for _, side in { -1, 1 } do
+		strip(piece, side * (HALF + 0.7), 0.35, 0.9, 1.2, 0, PIECE, "edge")
+		strip(piece, side * (HALF + 4.9), -0.05, 7.6, 1, 0, PIECE, "mat", 0.12)
+		strip(piece, side * (HALF + 27), -0.12, 38, 1, 0, PIECE, "mat")
+		for i = 0, 3 do -- broad mown bands on the rug
+			strip(piece, side * (HALF + 27), -0.06, 38, 1, i * 11, i * 11 + 5.5, "mat", 0.1)
+		end
+		strip(piece, side * (HALF + 220), -0.4, 350, 1, 0, PIECE, "ground", -0.12)
+		for i = 0, 3 do
+			stand(piece, "Track", side * (HALF + 5), i * 11 + 5.5, 0, 5)
+		end
+	end
+end
 
 local function build(index: number)
 	local rng = Rng.new(index, 4242, #place)
@@ -197,10 +248,31 @@ local function build(index: number)
 	pieces[index] = piece
 end
 
+local function shade(color: Color3, tone: number): Color3
+	return if tone >= 0 then color:Lerp(WHITE, tone) else color:Lerp(rgb(70, 36, 20), -tone)
+end
+
+local mood: any
+local third = math.huge -- length of one stretch
+-- Paints a piece as the first, second or third stretch of the stage.
+local function paint(piece: any, stretch: number)
+	piece.stretch = stretch
+	local look = STRETCHES[place][stretch]
+	for _, s in piece.strips do
+		s.part.Color = shade(if type(s.key) == "string" then look[s.key] or mood[s.key] else s.key, s.tone)
+	end
+end
+
 local parts: { BasePart }, frames: { CFrame } = {}, {}
 local function put(piece: any, slot: number)
 	piece.slot = slot
 	local start = slot * PIECE
+	local stretch = math.clamp(math.floor((start + PIECE / 2) / third) + 1, 1, 3)
+	if piece.stretch ~= stretch then
+		paint(piece, stretch)
+	end
+	-- Every second time around, the toys change sides.
+	local swap = math.floor((slot + World.offset) / COUNT) % 2 == 1
 	for _, s in piece.strips do
 		local from, to = start + s.from, start + s.to
 		for _, g in gaps do
@@ -226,7 +298,7 @@ local function put(piece: any, slot: number)
 			hidden = hidden or (z + t.reach > g.from and z - t.reach < g.to)
 		end
 		table.insert(parts, t.part)
-		table.insert(frames, if hidden then HIDDEN else C(0, 0, -z) * t.at)
+		table.insert(frames, if hidden then HIDDEN else C(0, 0, -z) * (if swap then t.other else t.at))
 	end
 end
 
@@ -301,8 +373,44 @@ function World.lobby()
 	World.grade.TintColor = rgb(255, 252, 246)
 end
 
-local function shade(color: Color3, tone: number): Color3
-	return if tone >= 0 then color:Lerp(WHITE, tone) else color:Lerp(rgb(70, 36, 20), -tone)
+-- A gateway of oversized toys over the road, with the name of the stretch that begins there.
+local gateways: { Model } = {}
+local function gateway(z: number, name: string)
+	local m = Instance.new("Model")
+	m.Name = "Gateway"
+	local at = C(0, 0, -z)
+	local color = rgb(238, 66, 60)
+	if place == "desk" then
+		for _, side in { -1, 1 } do
+			World.toy("PenPot", at * C(side * 19.5, 0, 0) * A(0, side, 0), 1.55, m)
+		end
+		World.toy("ThingPencil", at * C(0, 24.6, 0) * A(0, math.pi / 2, 0), 3, m)
+		color = rgb(46, 190, 178)
+	elseif place == "bedroom" then
+		for _, side in { -1, 1 } do
+			World.toy("ThingTower", at * C(side * 18.5, 0, 0), 1.55, m)
+		end
+		World.toy("Ruler", at * C(0, 25.2, 0) * A(0, math.pi / 2, 0), 4, m)
+		color = rgb(154, 98, 236)
+	else
+		for _, side in { -1, 1 } do
+			World.toy("Signal", at * C(side * 16.5, 0, 0) * A(0, math.pi, 0), 2.15, m)
+		end
+		for i = 0, 7 do
+			part(V(4.4, 1.7, 1.7), at * C(-15.4 + i * 4.4, 25, 0), if i % 2 == 0 then rgb(238, 66, 60) else rgb(255, 246, 222), m)
+		end
+	end
+	local sign = part(V(19, 4.6, 0.7), at * C(0, 22, 1.4), color, m)
+	part(V(20, 5.6, 0.5), at * C(0, 22, 1.2), rgb(255, 246, 222), m)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face, gui.SizingMode, gui.PixelsPerStud, gui.LightInfluence = Enum.NormalId.Back, Enum.SurfaceGuiSizingMode.PixelsPerStud, 20, 0.2
+	gui.Parent = sign
+	local t = Instance.new("TextLabel")
+	t.BackgroundTransparency, t.Size, t.Position = 1, UDim2.fromScale(0.94, 0.8), UDim2.fromScale(0.03, 0.1)
+	t.TextScaled, t.FontFace, t.TextColor3, t.Text = true, Font.new("rbxasset://fonts/families/FredokaOne.json"), WHITE, name
+	t.Parent = gui
+	m.Parent = root
+	table.insert(gateways, m)
 end
 
 -- layout: nil draws the place without the stage's own roads (the result scene).
@@ -325,7 +433,7 @@ function World.start(stage: number, layout: any?)
 		end
 	end
 	local info = PLACES[theme]
-	local mood = info.moods[tour % #info.moods + 1]
+	mood = info.moods[tour % #info.moods + 1]
 	table.clear(gaps)
 	for _, r in if layout then layout.roads else {} do
 		if r.kind == "bridge" then
@@ -337,19 +445,32 @@ function World.start(stage: number, layout: any?)
 	World.atmosphere.Color, World.atmosphere.Decay = mood.haze, mood.haze
 	World.atmosphere.Density = mood.density
 	World.grade.TintColor = mood.tint
+	for _, m in gateways do
+		m:Destroy()
+	end
+	table.clear(gateways)
+	third = if layout then math.ceil(layout.length / 3 / PIECE) * PIECE else math.huge
+	if layout then
+		for i = 1, 2 do
+			local z, free = i * third, true
+			for _, r in gaps do
+				free = free and (z < r.from - 14 or z > r.to + 14)
+			end
+			if free then
+				gateway(z, STRETCHES[theme][i + 1].name)
+			end
+		end
+	end
 	for _, piece in pieces do
-		piece.slot = nil
+		piece.slot, piece.stretch = nil, nil
 		if piece.light then
 			piece.light.Enabled = mood.dim == true
-		end
-		for _, s in piece.strips do
-			s.part.Color = shade(if type(s.key) == "string" then mood[s.key] else s.key, s.tone)
 		end
 	end
 	for _, w in walls do
 		w.Color = if w:GetAttribute("Stripe") then mood.wall:Lerp(WHITE, 0.22) else mood.wall
 	end
-	World.floor.Color = shade(PLACES.bedroom.moods[1].ground, if mood.dim then -0.55 else -0.2)
+	World.floor.Color = shade(if theme == "railway" then mood.ground else PLACES.bedroom.moods[1].ground, if mood.dim then -0.55 else -0.2)
 	if not horizon then
 		horizon = part(V(10, 2, 200), HIDDEN, WHITE, root)
 	end
@@ -363,9 +484,16 @@ end
 function World.update(z: number)
 	local first = math.floor(z / PIECE) - 1
 	local step = math.floor(z / 8) * 8
-	World.far:PivotTo(C(0, World.sink, -250 - step))
+	-- The far wall slides by a little: the squad crosses the room.
+	local way = if third < math.huge then math.min(1, step / (third * 3)) else 0.5
+	World.far:PivotTo(C(70 - 140 * way, World.sink, -270 + 50 * way - step))
 	table.insert(parts, horizon :: BasePart)
 	table.insert(frames, C(0, -1.4, -((first + COUNT) * PIECE + 95)))
+	for i = #gateways, 1, -1 do
+		if -gateways[i]:GetPivot().Position.Z < z - 30 then
+			table.remove(gateways, i):Destroy()
+		end
+	end
 	for i = 0, COUNT - 1 do
 		local slot = first + i
 		local piece = pieces[(slot + World.offset) % COUNT + 1]
