@@ -12,6 +12,7 @@ local Stage = {}
 Stage.VERSION = 1
 Stage.MAX_RELIEF = 5 -- bounded repair attempts; relief 6 is the fallback layout
 Stage.FALLBACK = 6
+Stage.POLITE = true -- spread validation over many frames; headless checks turn this off
 
 -- An enemy placed here is reached when the squad's centre arrives at z: it runs for
 -- AGGRO / (ADVANCE + ENEMY_SPEED) seconds before contact.
@@ -67,10 +68,10 @@ local SHAPES = {
 local EARLY_SHAPES = { "line", "cluster", "wedge" }
 local ALL_SHAPES = { "line", "cluster", "wedge", "column", "flanks", "scatter" }
 
--- 0.62 for the first stage, approaching 1. Every fifth stage is a harder elite.
+-- 0.62 for the first stage, approaching 1.2. Every fifth stage is a harder elite.
 function Stage.difficulty(stage: number): number
-	local base = 0.62 + 0.38 * (1 - 1 / (1 + (stage - 1) / 6))
-	return base + ({ 0, 0.02, 0.05, 0, 0.12 })[(stage - 1) % 5 + 1]
+	local base = 0.62 + 0.58 * (1 - 1 / (1 + (stage - 1) / 8))
+	return base + ({ 0, 0.03, 0.08, 0, 0.3 })[(stage - 1) % 5 + 1]
 end
 
 local function newContext(stage: number, relief: number, rng: any)
@@ -91,7 +92,7 @@ local function wave(c: any, z: number, seconds: number, count: number, shape: st
 	-- Crowds grow with the squad and over the first stages. Total strength does not
 	-- depend on the count; small squads meet small crowds because each bite costs one.
 	local crowd = math.floor(count * math.min(2.2, 1.3 + c.stage * 0.1) + 0.5)
-	count = math.max(count, math.min(crowd, math.floor(c.expected * 0.7)))
+	count = math.max(count, math.min(crowd, math.floor(c.expected)))
 	local spots = SHAPES[shape](rng, count)
 	local hp = seconds * c.difficulty * unit(c) / count
 	local bite = math.max(1, math.floor(c.expected * 0.55 * c.difficulty / count + 0.5))
@@ -111,6 +112,21 @@ local function wave(c: any, z: number, seconds: number, count: number, shape: st
 		})
 	end
 	c.expected = math.max(1, c.expected * 0.97)
+end
+
+-- Weak stragglers between the fights keep the guns busy.
+local function strays(c: any, from: number, to: number)
+	local rng = c.rng
+	local gap = if c.expected < 12 then 13 else 8
+	local z = from + rng:range(0, gap)
+	while z < to do
+		c.nextId += 1
+		table.insert(c.enemies, {
+			id = c.nextId, x = rng:range(-9.5, 9.5), z = z + LEAD, hp = 0.07 * c.difficulty * unit(c),
+			bite = math.max(1, math.floor(c.expected * 0.02 + 0.5)), radius = 1.15, offset = rng:range(-1, 1),
+		})
+		z += gap * rng:range(0.7, 1.3)
+	end
 end
 
 local function shape(c: any): string
@@ -163,6 +179,12 @@ local function row(c: any, z: number, kinds: { string }): (number, number)
 	local best, worst, bestX, worstX = -math.huge, math.huge, 0, 0
 	for i, kind in kinds do
 		local g: any = gate(c, kind)
+		-- Two gates never offer the same thing.
+		for _, other in gates do
+			if other.op == g.op and other.value == g.value then
+				g.value = Rules.nice(g.value * 1.6 + 1)
+			end
+		end
 		g.x = -Rules.ROAD_HALF + half * (2 * i - 1)
 		g.half = half
 		local result = Rules.applyGate(c.expected, g.op, g.value)
@@ -297,7 +319,9 @@ function Stage.generate(stage: number, relief: number): any
 	local c = newContext(stage, relief, rng)
 	c.beats = plan(c)
 	for _, name in c.beats do
-		c.z += BEATS[name](c)
+		local used = BEATS[name](c)
+		strays(c, c.z, c.z + used)
+		c.z += used
 	end
 
 	local elite = Rules.isElite(stage)
@@ -369,7 +393,7 @@ function Stage.check(layout: any): string?
 			return `enemy {i} is invalid`
 		end
 	end
-	if layout.length > 1300 or #layout.enemies > 320 then
+	if layout.length > 1300 or #layout.enemies > 420 then
 		return "stage is over budget"
 	end
 	return nil
@@ -383,8 +407,13 @@ function Stage.simulate(layout: any, options: any?): any
 		army = o.army or Rules.armySize(Rules.expectedArmyLevel(layout.stage)),
 	}, o.dt or 1 / 20)
 	local bot = Bot.new(sim, o.seed or layout.seed, o.skill or 0.7)
+	local steps = 0
 	while sim.status == "run" or sim.status == "boss" do
 		sim:step(bot:goal())
+		steps += 1
+		if o.polite and steps % 100 == 0 then
+			task.wait() -- about 5 ms of work per frame, so a live server never hitches
+		end
 	end
 	return sim
 end
@@ -403,15 +432,17 @@ function Stage.validate(stage: number): number
 		local layout = Stage.generate(stage, relief)
 		if Stage.check(layout) == nil then
 			local wins, losses = 0, 0
-			while wins < 3 and losses < 2 do
-				local sim = Stage.simulate(layout, { seed = layout.seed + wins * 10 + losses })
+			-- An elite only has to be winnable about half the time by an average player.
+			local need, spare = if layout.elite then 2 else 3, if layout.elite then 3 else 2
+			while wins < need and losses < spare do
+				local sim = Stage.simulate(layout, { seed = layout.seed + wins * 10 + losses, polite = Stage.POLITE })
 				if sim.status == "win" and sim.army >= layout.expected * 0.12 then
 					wins += 1
 				else
 					losses += 1
 				end
 			end
-			if wins == 3 then
+			if wins == need then
 				answer = relief
 				break
 			end

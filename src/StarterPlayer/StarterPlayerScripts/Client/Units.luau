@@ -8,6 +8,7 @@ local Assets = game.ReplicatedStorage.Assets
 local HIDDEN = CFrame.new(0, -400, 0)
 local V, C, A = Vector3.new, CFrame.new, CFrame.Angles
 local WHITE = Color3.fromRGB(255, 255, 255)
+local UPRIGHT = A(0, 0, math.pi / 2)
 
 local folder = Instance.new("Folder")
 folder.Name = "Units"
@@ -37,12 +38,24 @@ local function newRig(kind: string): any
 		local role = ROLES[i]
 		local pivot = (PIVOTS[role] or Vector3.zero) * scale
 		p.Size *= scale
-		p.CastShadow = role == "body"
+		p.CastShadow = kind == "boss"
 		p.CFrame = HIDDEN
 		p.Parent = folder
 		rig.pieces[i] = { part = p, role = role, pivot = C(pivot), rest = C(-pivot) * (rest.Rotation + rest.Position * scale) }
 	end
 	rig.body = rig.pieces[1].part
+	if kind ~= "boss" then
+		-- A soft disc instead of a real shadow: a crowd of real ones halves the frame rate.
+		local disc = Instance.new("Part")
+		disc.Name = "Shadow"
+		disc.Shape = Enum.PartType.Cylinder
+		disc.Size = V(0.04, 1.9, 1.9)
+		disc.Color, disc.Transparency, disc.Material = Color3.fromRGB(18, 22, 40), 0.62, Enum.Material.SmoothPlastic
+		disc.Anchored, disc.CanCollide, disc.CanQuery, disc.CanTouch, disc.CastShadow = true, false, false, false, false
+		disc.CFrame = HIDDEN
+		disc.Parent = folder
+		table.insert(rig.pieces, { part = disc, role = "shadow", lift = 0.04 + Units.made % 8 * 0.006 })
+	end
 	Units.made += 1
 	return rig
 end
@@ -82,6 +95,9 @@ local function pose(rig: any, root: CFrame, swing: number, bob: number, tilt: CF
 			cf = root * piece.pivot * A(swing, 0, 0) * piece.rest
 		elseif role == "legR" then
 			cf = root * piece.pivot * A(-swing, 0, 0) * piece.rest
+		elseif role == "shadow" then
+			local at = root.Position
+			cf = if at.Y < -1.2 then HIDDEN else C(at.X, piece.lift, at.Z) * UPRIGHT
 		elseif role == "armL" then
 			cf = root * C(0, bob, 0) * tilt * piece.pivot * A(reach, 0, 0) * piece.rest
 		else

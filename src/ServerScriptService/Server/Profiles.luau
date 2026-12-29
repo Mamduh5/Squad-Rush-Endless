@@ -146,7 +146,7 @@ function Profiles.save(self: any, entry: any, wait: number?): boolean
 				conflict = true
 				return nil
 			end
-			entry.nonce = entry.nonce or math.random(1, 2 ^ 31)
+			entry.nonce = entry.nonce or math.random(1, 1e9)
 			local new: any = table.clone(snapshot)
 			new.nonce = entry.nonce
 			return new, { entry.userId }

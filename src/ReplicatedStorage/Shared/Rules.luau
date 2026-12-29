@@ -26,19 +26,19 @@ export type Weapon = {
 -- dps is "reference seconds of fire per second" if every pellet lands.
 Rules.WEAPONS = {
 	rifle = {
-		name = "Rifle", blurb = "Long range, accurate", price = 0, order = 1,
+		name = "Rifle", blurb = "Long range", price = 0, order = 1,
 		interval = 0.2, barrels = 5, pellets = 1, spread = 0, jitter = 0,
 		range = 88, speed = 170, dps = 1, pierce = 0,
 	},
 	shotgun = {
-		name = "Shotgun", blurb = "Wide blasts, shreds crowds", price = 250, order = 2,
+		name = "Shotgun", blurb = "Short, wide blasts", price = 250, order = 2,
 		interval = 0.5, barrels = 4, pellets = 5, spread = 20, jitter = 0,
-		range = 46, speed = 150, dps = 2.1, pierce = 1,
+		range = 46, speed = 150, dps = 1.7, pierce = 1,
 	},
 	machinegun = {
-		name = "Machine Gun", blurb = "Bullet hose, medium range", price = 900, order = 3,
+		name = "Machine Gun", blurb = "Fast, medium range", price = 900, order = 3,
 		interval = 1 / 12, barrels = 4, pellets = 1, spread = 0, jitter = 5,
-		range = 66, speed = 160, dps = 1.32, pierce = 0,
+		range = 66, speed = 160, dps = 1.45, pierce = 0,
 	},
 } :: { [string]: Weapon }
 
@@ -112,7 +112,7 @@ end
 -- Relative pricing: a level costs more the further it is ahead of the stage.
 function Rules.damagePrice(level: number, stage: number): number
 	local ahead = math.clamp(level - (stage - 1), -12, 200)
-	return Rules.nice(math.max(10, 45 * power(1.15, ahead)) * Rules.stageScale(stage))
+	return Rules.nice(math.max(20, 95 * power(1.16, ahead)) * Rules.stageScale(stage))
 end
 
 function Rules.expectedDamageLevel(stage: number): number
@@ -151,7 +151,7 @@ function Rules.failReward(stage: number, progress: number): number
 	if progress < 0.2 then
 		return 0
 	end
-	return math.floor(35 * Rules.stageScale(stage) * math.min(progress, 1) + 0.5)
+	return math.floor(50 * Rules.stageScale(stage) * math.min(progress, 1) + 0.5)
 end
 
 -------------------------------------------------------------------- arithmetic

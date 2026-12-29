@@ -18,7 +18,7 @@ local ground: { BasePart }, verge: { BasePart } = {}, {}
 -- Small lighting moods keep a long run of stages from looking identical.
 local MOODS = {
 	{ clock = 15.2, bright = 2.7, haze = rgb(190, 214, 236), density = 0.27, grass = rgb(124, 168, 92), tint = rgb(255, 252, 244) },
-	{ clock = 17.1, bright = 2.5, haze = rgb(244, 196, 150), density = 0.3, grass = rgb(150, 156, 84), tint = rgb(255, 242, 222) },
+	{ clock = 16.5, bright = 2.9, haze = rgb(244, 196, 150), density = 0.3, grass = rgb(150, 156, 84), tint = rgb(255, 242, 222) },
 	{ clock = 13.2, bright = 2.4, haze = rgb(202, 210, 216), density = 0.36, grass = rgb(112, 150, 104), tint = rgb(246, 250, 255) },
 	{ clock = 7.4, bright = 2.5, haze = rgb(214, 196, 226), density = 0.3, grass = rgb(116, 158, 110), tint = rgb(250, 244, 255) },
 }
@@ -34,12 +34,17 @@ local function part(size: Vector3, position: Vector3, color: Color3, material: E
 	return p
 end
 
-function World.model(name: string): Model
-	return game.ReplicatedStorage.Assets.Scenery:FindFirstChild(name):Clone()
+local VARIANTS = {
+	Car = { "Car", "CarRed", "CarGold", "CarBlue" }, Tree = { "Tree", "Tree", "TreeGold" },
+	Container = { "Container", "ContainerDark" }, Shop = { "Shop", "ShopPale" },
+}
+function World.model(name: string, rng: any?): Model
+	local list = VARIANTS[name]
+	return game.ReplicatedStorage.Assets.Scenery:FindFirstChild(if list and rng then rng:pick(list) else name):Clone()
 end
 
-local function place(name: string, parent: Instance, x: number, z: number, turn: number, scale: number)
-	local m = World.model(name)
+local function place(name: string, parent: Instance, x: number, z: number, turn: number, scale: number, rng: any)
+	local m = World.model(name, rng)
 	m:ScaleTo(scale)
 	local box = m:GetExtentsSize()
 	m:PivotTo(CFrame.new(0, 0, 0) * CFrame.Angles(0, turn, 0))
@@ -69,19 +74,19 @@ local function build(index: number)
 		while z < PIECE / 2 - 4 do
 			local roll = rng:unit()
 			if roll < 0.2 and z < PIECE / 2 - 12 then
-				place("Shop", m, side * rng:range(27, 31), z + 6, if side > 0 then math.pi / 2 else -math.pi / 2, 0.72)
+				place("Shop", m, side * rng:range(27, 31), z + 6, if side > 0 then math.pi / 2 else -math.pi / 2, 0.72, rng)
 				z += 17
 			elseif roll < 0.52 then
-				place("Tree", m, side * rng:range(20, 33), z, rng:range(0, 6), rng:range(0.7, 1.05))
+				place("Tree", m, side * rng:range(20, 33), z, rng:range(0, 6), rng:range(0.7, 1.05), rng)
 				z += 8
 			elseif roll < 0.68 then
-				place("Car", m, side * rng:range(17.5, 19.5), z + 3, rng:range(-0.5, 0.5) + (if rng:chance(0.5) then math.pi else 0), 0.95)
+				place("Car", m, side * rng:range(17.5, 19.5), z + 3, rng:range(-0.5, 0.5) + (if rng:chance(0.5) then math.pi else 0), 0.95, rng)
 				z += 13
 			elseif roll < 0.8 then
-				place("Container", m, side * rng:range(21, 25), z + 4, rng:range(-0.4, 0.4) + math.pi / 2, 0.95)
+				place("Container", m, side * rng:range(21, 25), z + 4, rng:range(-0.4, 0.4) + math.pi / 2, 0.95, rng)
 				z += 13
 			elseif roll < 0.92 then
-				place("Rocks", m, side * rng:range(18, 28), z, rng:range(0, 6), rng:range(0.5, 0.9))
+				place("Rocks", m, side * rng:range(18, 28), z, rng:range(0, 6), rng:range(0.5, 0.9), rng)
 				z += 6
 			else
 				z += 7

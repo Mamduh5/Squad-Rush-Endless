@@ -48,7 +48,8 @@ function Session.start(self: any): any
 end
 
 -- Pays out exactly once: the run is detached before anything is awarded.
-function Session.finish(self: any): any
+-- An abandoned run pays nothing; only fighting to the end does.
+function Session.finish(self: any, abandoned: boolean?): any
 	local run = self.run
 	if not run then
 		return nil
@@ -63,7 +64,7 @@ function Session.finish(self: any): any
 		p.best = math.max(p.best, run.stage)
 		p.stage = math.min(Rules.MAX_STAGE, math.max(p.stage, run.stage + 1))
 	else
-		coins = Rules.failReward(run.stage, progress)
+		coins = if abandoned then 0 else Rules.failReward(run.stage, progress)
 	end
 	p.coins = math.min(2 ^ 53, p.coins + coins)
 	if coins > 0 then
@@ -73,7 +74,7 @@ function Session.finish(self: any): any
 end
 
 function Session.abandon(self: any): any
-	local result = self:finish()
+	local result = self:finish(true)
 	if result and self.onResult then
 		self.onResult(result)
 	end

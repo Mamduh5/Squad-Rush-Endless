@@ -152,10 +152,11 @@ end
 task.spawn(function()
 	for i = 1, args.stages or 3 do
 		if args.buy ~= false then
-			for _ = 1, 12 do
+			local want = find(base, "Unlock: ")
+			for _ = 1, if args.save and want then 0 else 12 do
 				local coins = number(find(base, "coins$").Text) or 0
 				local best, cost = nil, coins + 1
-				for _, title in { "Starting squad", "Weapon damage" } do
+				for _, title in { "Starting squad", "^Damage$" } do
 					local card = find(base, title).Parent
 					local price
 					for _, t in card:GetChildren() do if t:IsA("TextLabel") and t.BackgroundTransparency == 0 then price = number(t.Text) end end
@@ -165,8 +166,12 @@ task.spawn(function()
 				click(best)
 				task.wait(0.45)
 			end
-			local unlock = find(base, "Unlock: ")
-			if unlock and number(find(base, "coins$").Text) >= number(unlock.Text:match("Unlock: (.+)")) then click(unlock) task.wait(0.5) end
+			local unlock, least = nil, math.huge
+			for _, d in base:GetDescendants() do
+				local price = d:IsA("TextLabel") and d.Text:match("Unlock: (.+)")
+				if price and number(price) < least then unlock, least = d, number(price) end
+			end
+			if unlock and number(find(base, "coins$").Text) >= least then click(unlock) task.wait(0.5) end
 		end
 		local start = find(base, "STAGE")
 		local label, t0 = start.Text, os.clock()
@@ -175,6 +180,7 @@ task.spawn(function()
 		while not play.Visible and os.clock() - waited < 8 do task.wait() end
 		if not play.Visible then note("start button did not respond: " .. label) return end
 		local state, next, peak, frames, worst = {}, 0, 0, 0, 0
+		workspace:SetAttribute("QAStage", label)
 		while play.Visible and workspace:GetAttribute("QAToken") == token do
 			local dt = Run.RenderStepped:Wait()
 			frames += 1

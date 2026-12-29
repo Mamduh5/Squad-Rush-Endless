@@ -1,5 +1,6 @@
 {
   "Workspace": { "StreamingEnabled": ["bool", false], "FallenPartsDestroyHeight": ["float", -500] },
+  "StarterGui": { "ScreenOrientation": ["token", "Sensor", 4] },
   "Players": { "CharacterAutoLoads": ["bool", false] },
   "Lighting": {
     "Ambient": ["Color3", [0.42, 0.42, 0.5]], "OutdoorAmbient": ["Color3", [0.5, 0.5, 0.56]],

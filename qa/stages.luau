@@ -2,6 +2,7 @@
 local args = ... or {}
 local shared = game.ReplicatedStorage.Shared:Clone() -- a clone avoids Studio's require cache
 local Rules, Stage = require(shared.Rules), require(shared.Stage)
+Stage.POLITE = false
 local list = args.stages
 if not list then
 	list = {}

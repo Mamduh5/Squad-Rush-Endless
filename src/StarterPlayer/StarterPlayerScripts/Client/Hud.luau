@@ -76,6 +76,7 @@ local function buildPlay()
 	ui.play = play
 
 	local top = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 12), Size = UDim2.fromOffset(440, 52), BackgroundTransparency = 1 }, play)
+	ui.top = top
 	ui.stageText = make("TextLabel", { Size = UDim2.new(1, 0, 0, 24), FontFace = TITLE, TextSize = 24 }, top)
 	outline(ui.stageText, 2.5)
 	local bar = make("Frame", { Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 16), BackgroundColor3 = INK }, top)
@@ -107,18 +108,20 @@ local function buildPlay()
 	pressable(ui.retreat, function() Hud.onRetreat() end)
 
 	ui.hint = make("TextLabel", {
-		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -26), Size = UDim2.fromOffset(560, 52), BackgroundTransparency = 0.15,
-		BackgroundColor3 = INK, TextSize = 24, Visible = false,
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 126), Size = UDim2.fromOffset(620, 46), BackgroundTransparency = 0.15,
+		BackgroundColor3 = INK, TextScaled = true, Visible = false,
 	}, play)
+	make("UITextSizeConstraint", { MaxTextSize = 24 }, ui.hint)
+	make("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }, ui.hint)
 	round(ui.hint, 16)
 end
 
 local function upgradeCard(parent: Instance, x: number, kind: string, title: string)
 	local card = make("TextButton", { Position = UDim2.new(x, if x > 0 then 6 else 0, 0, 0), Size = UDim2.new(0.5, -6, 1, 0), BackgroundTransparency = 0, BackgroundColor3 = CARD }, parent)
 	round(card, 14)
-	make("TextLabel", { Position = UDim2.fromOffset(16, 9), Size = UDim2.new(1, -140, 0, 22), Text = title, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = SOFT }, card)
-	local value = make("TextLabel", { Position = UDim2.fromOffset(16, 31), Size = UDim2.new(1, -140, 0, 34), FontFace = TITLE, TextSize = 28, RichText = true, TextXAlignment = Enum.TextXAlignment.Left }, card)
-	local price = make("TextLabel", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(112, 48), BackgroundTransparency = 0, BackgroundColor3 = GREEN, FontFace = TITLE, TextSize = 23 }, card)
+	make("TextLabel", { Position = UDim2.fromOffset(16, 9), Size = UDim2.new(1, -124, 0, 22), Text = title, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = SOFT }, card)
+	local value = make("TextLabel", { Position = UDim2.fromOffset(16, 31), Size = UDim2.new(1, -124, 0, 34), FontFace = TITLE, TextSize = 28, RichText = true, TextXAlignment = Enum.TextXAlignment.Left }, card)
+	local price = make("TextLabel", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(96, 48), BackgroundTransparency = 0, BackgroundColor3 = GREEN, FontFace = TITLE, TextSize = 23 }, card)
 	round(price, 12)
 	pressable(card, function() Hud.onBuy(kind) end)
 	ui[kind] = { card = card, value = value, price = price }
@@ -141,7 +144,7 @@ local function buildBase()
 
 	ui.head = make("TextLabel", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 62), Size = UDim2.fromOffset(700, 78), FontFace = TITLE, TextSize = 70 }, base)
 	ui.headStroke = outline(ui.head, 5)
-	ui.sub = make("TextLabel", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 142), Size = UDim2.fromOffset(700, 32), TextSize = 26, RichText = true }, base)
+	ui.sub = make("TextLabel", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 142), Size = UDim2.fromOffset(700, 64), TextSize = 26, RichText = true, TextYAlignment = Enum.TextYAlignment.Top }, base)
 	outline(ui.sub, 2.5)
 
 	local sheet = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(700, 268), BackgroundTransparency = 0.04, BackgroundColor3 = PANEL }, base)
@@ -150,7 +153,7 @@ local function buildBase()
 	ui.sheet = sheet
 	local up = make("Frame", { Position = UDim2.fromOffset(14, 14), Size = UDim2.new(1, -28, 0, 74), BackgroundTransparency = 1 }, sheet)
 	upgradeCard(up, 0, "army", "Starting squad")
-	upgradeCard(up, 0.5, "damage", "Weapon damage")
+	upgradeCard(up, 0.5, "damage", "Damage")
 
 	local row = make("Frame", { Position = UDim2.fromOffset(14, 100), Size = UDim2.new(1, -28, 0, 66), BackgroundTransparency = 1 }, sheet)
 	ui.weapons = {}
@@ -191,7 +194,14 @@ function Hud.init(anchor: BasePart)
 	local camera = workspace.CurrentCamera
 	local function fit()
 		local v = camera.ViewportSize
-		scale.Scale = math.clamp(math.min(v.X / 760, v.Y / 640), 0.45, 1.7)
+		-- Upright phones get a narrower layout, so everything on it is larger.
+		local tall = v.Y > v.X * 1.15
+		scale.Scale = if tall then math.clamp(math.min(v.X / 540, v.Y / 860), 0.45, 1.7) else math.clamp(math.min(v.X / 760, v.Y / 640), 0.45, 1.7)
+		ui.top.Size = UDim2.fromOffset(if tall then 370 else 440, 52)
+		ui.top.Position = UDim2.new(0.5, if tall then 66 else 0, 0, 12)
+		ui.boss.Size = UDim2.fromOffset(if tall then 490 else 560, 40)
+		ui.hint.Size = UDim2.fromOffset(if tall then 510 else 620, 46)
+		ui.sheet.Size = UDim2.fromOffset(if tall then 516 else 700, 268)
 	end
 	camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 	fit()
@@ -306,7 +316,8 @@ function Hud.showBase(p: any, outcome: any?)
 		ui.head.Text, ui.head.TextColor3 = "DEFEATED", rgb(255, 128, 120)
 		ui.headStroke.Color = rgb(96, 14, 22)
 		local percent = math.floor(outcome.progress * 100)
-		ui.sub.Text = `Reached {percent}% of stage {Rules.format(outcome.stage)}` .. (if outcome.coins > 0 then `   <font color="#FFCC40">+{Rules.format(outcome.coins)} coins</font>` else "")
+		local afford = p.coins >= math.min(Rules.armyPrice(p.army), Rules.damagePrice(p.damage, p.stage))
+		ui.sub.Text = `Reached {percent}% of stage {Rules.format(outcome.stage)}` .. (if outcome.coins > 0 then `   <font color="#FFCC40">+{Rules.format(outcome.coins)} coins</font>` else "") .. (if afford then "\nUpgrade and try again!" else "")
 		ui.start.Text = `RETRY STAGE {suffix}`
 	end
 	pop(ui.head)
