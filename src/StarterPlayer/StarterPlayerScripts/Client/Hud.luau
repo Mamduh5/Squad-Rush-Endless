@@ -339,7 +339,7 @@ function Hud.refresh(p: any)
 		set(g, if p.coins >= item.price then item.blurb else `{F(item.price - p.coins)} to go`, item.price)
 	else
 		g.name.Text = "ARMORY"
-		set(g, "Everything is yours", nil, "COMPLETE")
+		set(g, "All yours!", nil, "COMPLETE")
 	end
 end
 
@@ -349,6 +349,15 @@ function Hud.showResult(p: any, outcome: any)
 	ui.result.Visible = true
 	Hud.refresh(p)
 	local win = outcome.win
+	-- Sideways the sheet would cover the cheering army, so a victory is shown first.
+	local moment = if win and not ui.tall then 1.2 else 0
+	ui.sheet.Visible = moment == 0
+	if moment > 0 then
+		task.delay(moment, function()
+			ui.sheet.Visible = true
+			Ui.pop(ui.sheet, 0.9)
+		end)
+	end
 	ui.head.Text = if win then "VICTORY!" else "DEFEATED"
 	ui.head.TextColor3 = if win then Ui.GOLD else Color3.fromRGB(255, 128, 120)
 	ui.record.Text = if win
@@ -365,7 +374,7 @@ function Hud.showResult(p: any, outcome: any)
 		view.amount.Text, view.label.Text = "", if on then line[2] else ""
 		view.amount.TextColor3 = if i == 4 then Color3.fromRGB(232, 170, 255) else Ui.GOLD
 		if on then
-			local wait, target = 0.15 + shown * 0.28, line[1]
+			local wait, target = moment + 0.15 + shown * 0.28, line[1]
 			shown += 1
 			task.delay(wait, function()
 				for step = 1, 8 do -- count up

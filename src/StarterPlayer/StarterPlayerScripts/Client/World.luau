@@ -374,34 +374,37 @@ function World.lobby()
 end
 
 -- A gateway of oversized toys over the road, with the name of the stretch that begins there.
-local gateways: { Model } = {}
+local gateways: { any } = {}
 local function gateway(z: number, name: string)
 	local m = Instance.new("Model")
 	m.Name = "Gateway"
 	local at = C(0, 0, -z)
 	local color = rgb(238, 66, 60)
+	local beams = {}
 	if place == "desk" then
 		for _, side in { -1, 1 } do
 			World.toy("PenPot", at * C(side * 19.5, 0, 0) * A(0, side, 0), 1.55, m)
 		end
-		World.toy("ThingPencil", at * C(0, 24.6, 0) * A(0, math.pi / 2, 0), 3, m)
+		beams[1] = World.toy("ThingPencil", at * C(0, 24.6, 0) * A(0, math.pi / 2, 0), 3, m)
 		color = rgb(46, 190, 178)
 	elseif place == "bedroom" then
 		for _, side in { -1, 1 } do
 			World.toy("ThingTower", at * C(side * 18.5, 0, 0), 1.55, m)
 		end
-		World.toy("Ruler", at * C(0, 25.2, 0) * A(0, math.pi / 2, 0), 4, m)
+		beams[1] = World.toy("Ruler", at * C(0, 25.2, 0) * A(0, math.pi / 2, 0), 4, m)
 		color = rgb(154, 98, 236)
 	else
 		for _, side in { -1, 1 } do
 			World.toy("Signal", at * C(side * 16.5, 0, 0) * A(0, math.pi, 0), 2.15, m)
 		end
 		for i = 0, 7 do
-			part(V(4.4, 1.7, 1.7), at * C(-15.4 + i * 4.4, 25, 0), if i % 2 == 0 then rgb(238, 66, 60) else rgb(255, 246, 222), m)
+			beams[i + 1] = part(V(4.4, 1.7, 1.7), at * C(-15.4 + i * 4.4, 25, 0), if i % 2 == 0 then rgb(238, 66, 60) else rgb(255, 246, 222), m)
 		end
 	end
 	local sign = part(V(19, 4.6, 0.7), at * C(0, 22, 1.4), color, m)
-	part(V(20, 5.6, 0.5), at * C(0, 22, 1.2), rgb(255, 246, 222), m)
+	local back = part(V(20, 5.6, 0.5), at * C(0, 22, 1.2), rgb(255, 246, 222), m)
+	table.insert(beams, sign)
+	table.insert(beams, back)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face, gui.SizingMode, gui.PixelsPerStud, gui.LightInfluence = Enum.NormalId.Back, Enum.SurfaceGuiSizingMode.PixelsPerStud, 20, 0.2
 	gui.Parent = sign
@@ -410,7 +413,7 @@ local function gateway(z: number, name: string)
 	t.TextScaled, t.FontFace, t.TextColor3, t.Text = true, Font.new("rbxasset://fonts/families/FredokaOne.json"), WHITE, name
 	t.Parent = gui
 	m.Parent = root
-	table.insert(gateways, m)
+	table.insert(gateways, { model = m, z = z, beams = beams, text = t, shown = 1 })
 end
 
 -- layout: nil draws the place without the stage's own roads (the result scene).
@@ -445,8 +448,8 @@ function World.start(stage: number, layout: any?)
 	World.atmosphere.Color, World.atmosphere.Decay = mood.haze, mood.haze
 	World.atmosphere.Density = mood.density
 	World.grade.TintColor = mood.tint
-	for _, m in gateways do
-		m:Destroy()
+	for _, g in gateways do
+		g.model:Destroy()
 	end
 	table.clear(gateways)
 	third = if layout then math.ceil(layout.length / 3 / PIECE) * PIECE else math.huge
@@ -490,8 +493,19 @@ function World.update(z: number)
 	table.insert(parts, horizon :: BasePart)
 	table.insert(frames, C(0, -1.4, -((first + COUNT) * PIECE + 95)))
 	for i = #gateways, 1, -1 do
-		if -gateways[i]:GetPivot().Position.Z < z - 30 then
-			table.remove(gateways, i):Destroy()
+		local g = gateways[i]
+		-- Read from afar, gone before it could cover the road.
+		local shown = math.clamp((g.z - z - 30) / 22, 0, 1)
+		if shown ~= g.shown then
+			g.shown = shown
+			for _, p in g.beams do
+				p.Transparency = 1 - shown
+			end
+			g.text.TextTransparency = 1 - shown
+		end
+		if g.z < z - 45 then
+			g.model:Destroy()
+			table.remove(gateways, i)
 		end
 	end
 	for i = 0, COUNT - 1 do

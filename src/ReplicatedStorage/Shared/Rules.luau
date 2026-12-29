@@ -44,6 +44,8 @@ Rules.TANK = {
 -- The Brute stops at a distance and slams lanes of the road. Dodging one stuns him.
 Rules.BOSS = {
 	walk = 16, stand = 28, wait = 40, early = 62, drift = 5, -- wait: how far behind the finish he stands; early: studs before it he shows up
+	fury = { 1, 2.2, 3.5 }, -- every slam that hits costs more than the last: dodging must matter
+	roar = 0.85, -- seconds he spends on getting angry, at half health
 	pause = 0.8, tell = 1.25, quick = 0.8, -- seconds before a warning; warning length, first and shortest
 	rest = 0.9, stun = 1.8, exposed = 1.6, -- seconds after a hit; after a dodge; damage taken while stunned
 	patience = 7, -- after this many attacks every one covers two lanes

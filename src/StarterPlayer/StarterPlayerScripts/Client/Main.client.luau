@@ -99,7 +99,7 @@ inputs.Parent = ReplicatedStorage
 
 local FOLLOW = 0.5 -- how much of the squad's sideways movement the camera follows
 -- Low behind the squad: the soldiers' backs and their fire in front, the road ahead above them.
-local CAMERA, AIM, VIEW = V(0, 14, 19), V(0, 1, -24), 58
+local CAMERA, AIM, VIEW = V(0, 18, 26), V(0, 1, -24), 46
 local depth = 0 -- a deep formation moves the camera back a little
 local holding = false
 
@@ -321,7 +321,7 @@ local function handle(e: any, root: CFrame)
 		elseif e.more then
 			Hud.shout("AGAIN!", rgb(255, 170, 60), 0.6)
 		else
-			Hud.shout('DODGED!\n<font size="21" color="#FFFFFF">Brute stunned: double damage</font>', rgb(255, 214, 70), 1.3)
+			Hud.shout('DODGED!\n<font size="21" color="#FFFFFF">Brute stunned: extra damage</font>', rgb(255, 214, 70), 1.3)
 			Audio.play("gateGood")
 		end
 	elseif kind == "win" then
@@ -678,9 +678,7 @@ local function drawResult(dt: number)
 	local size = math.min(#Units.squad, Rules.MAX_VISIBLE)
 	local far = 9.5 + math.sqrt(size) * 1.8
 	local a = math.rad(20) + math.sin(angle * 0.35) * 0.16
-	if tall() then
-		far *= 1.55
-	end
+	far *= if tall() then 1.55 else 1.25
 	-- Everyone turns around, so the room is behind them in the picture.
 	local eye = V(-math.sin(a) * far, 3.4 + far * 0.22, math.cos(a) * far)
 	camera.CFrame = CFrame.lookAt(eye, V(0, 0.4 - far * 0.13, 0))
@@ -759,6 +757,10 @@ local function drawStage(dt: number)
 		Effects.smoke(Props.stack)
 	end
 	World.update(z)
+	local brute = sim.bossEntity
+	if brute and brute.raged and brute.hp > 0 and math.random() < dt * (if brute.hp < brute.max * 0.25 then 16 else 7) then
+		Effects.smoke(at(brute.x + math.random(-2, 2), 8, brute.z))
+	end
 	debug.profileend()
 	drawCamera(x, z, dt)
 	debug.profilebegin("SR hud")
@@ -824,9 +826,9 @@ local function fit()
 	-- Upright phones get a narrower layout, so everything on it is larger.
 	local upright = tall()
 	scale.Scale = if upright then math.clamp(math.min(v.X / 540, v.Y / 860), 0.45, 1.7) else math.clamp(math.min(v.X / 1000, v.Y / 490), 0.45, 1.25)
-	CAMERA = if upright then V(0, 19, 21) else V(0, 14, 19)
+	CAMERA = if upright then V(0, 19, 21) else V(0, 18, 26) -- from further back through a longer lens: the fight fills the picture, not the scenery
 	AIM = if upright then V(0, 1, -20) else V(0, 1, -24)
-	VIEW = if upright then 66 else 58
+	VIEW = if upright then 66 else 46
 	Hud.fit(upright)
 	Menus.fit(upright)
 end

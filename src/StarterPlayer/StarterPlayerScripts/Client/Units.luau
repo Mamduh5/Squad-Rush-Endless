@@ -161,9 +161,13 @@ function Units.give(rig: any)
 		rig.body.Material = Enum.Material.SmoothPlastic
 	end
 	for _, piece in rig.pieces do
+		if rig.hot and piece.role ~= "shadow" then
+			piece.part.Color = Color3.new(1, 1, 1)
+		end
 		table.insert(parts, piece.part)
 		table.insert(frames, HIDDEN)
 	end
+	rig.hot = nil
 	local pool = pools[rig.kind]
 	if not pool then
 		pool = {}
@@ -545,12 +549,23 @@ function Units.drawEnemies(list: { any }, alpha: number, dt: number, clock: numb
 		local amount = if running then gait[2] else 0.08
 		local lift, lean, roll = 0, 0, math.sin(t) * gait[3]
 		if e.boss then
+			if e.raged and not view.rig.hot then
+				view.rig.hot = true -- from now on he glows with anger
+				for _, piece in view.rig.pieces do
+					if piece.role ~= "shadow" then
+						piece.part.Color = Color3.fromRGB(255, 138, 120)
+					end
+				end
+			end
 			-- Fists go up for the whole warning and come down with the slam.
 			if e.state == "warn" then
 				local k = math.min(1, e.clock / (e.tell * 0.55))
 				lift = 2.5 * (1 - (1 - k) ^ 2)
 				lean = 0.24 * k
 				roll = math.sin(clock * 46) * 0.02 * k
+			elseif e.state == "roar" then
+				lift, lean = 1.9, -0.3
+				roll = math.sin(clock * 52) * 0.05
 			elseif e.state == "again" then
 				lift, lean = 1.6, 0.1 -- already swinging back up for the second slam
 			elseif e.state == "rest" or e.state == "stun" then
@@ -571,7 +586,7 @@ function Units.drawEnemies(list: { any }, alpha: number, dt: number, clock: numb
 		cool(view.rig, dt)
 		local rise = math.min(1, view.age * 3)
 		local root = C(x, (rise - 1) * 3 * view.rig.scale, -z - view.push * (if CROWD[view.rig.kind] then 0.5 else 0.15)) * A(0, math.pi + math.sin(t * 0.5) * 0.08, 0)
-		pose(view.rig, root, math.sin(t) * amount, math.abs(math.cos(t)) * 0.16 * view.rig.scale * amount, A(view.push * (if CROWD[view.rig.kind] then 0.28 else 0.05) + lean - 0.2 * view.charge, 0, roll), math.sin(t) * 0.22 * amount, lift, clock * (if e.state == "warn" then 14 elseif e.state == "stun" then 0.4 else 2.2))
+		pose(view.rig, root, math.sin(t) * amount, math.abs(math.cos(t)) * 0.16 * view.rig.scale * amount, A(view.push * (if CROWD[view.rig.kind] then 0.28 else 0.05) + lean - 0.2 * view.charge, 0, roll), math.sin(t) * 0.22 * amount, lift, clock * (if e.state == "warn" or e.raged then 14 elseif e.state == "stun" then 0.4 else 2.2))
 	end
 	for id, view in enemies do
 		if view.seen ~= clock then

@@ -249,7 +249,9 @@ end
 -- Counts up while it is shot at: from a share to a share, in so many seconds of fire.
 local function growing(c: any, from: number, to: number, seconds: number): any
 	local e = c.expected
-	local low, high = math.floor(e * from + 0.5), math.max(math.floor(e * from + 0.5) + 4, math.floor(e * to + 0.5))
+	local low = math.floor(e * from + 0.5)
+	low = if low == 0 then 1 else low
+	local high = math.max(low + 4, math.floor(e * to + 0.5))
 	local step = math.max(1, math.floor((high - low) / 12))
 	high = low + math.floor((high - low) / step) * step
 	return {
@@ -375,8 +377,8 @@ local BEATS: { [string]: (any) -> number } = {
 	end,
 	recovery = function(c)
 		-- A little, never a second start: the Brute meets the army that was earned on the road.
-		row(c, c.z + 50, { plus(c, 0.28, 0.38), growing(c, 0.1, 0.7, 1.9) })
-		crate(c, c.rng:sign() * c.rng:range(3, 6.5), c.z + 74, 0.6, "army", 0.2)
+		row(c, c.z + 50, { plus(c, 0.15, 0.22), growing(c, 0.05, 0.38, 1.9) })
+		crate(c, c.rng:sign() * c.rng:range(3, 6.5), c.z + 74, 0.6, "army", 0.1)
 		return 86
 	end,
 

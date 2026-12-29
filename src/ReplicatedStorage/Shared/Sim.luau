@@ -11,7 +11,7 @@ Sim.__index = Sim
 export type Enemy = {
 	id: number, x: number, z: number, hp: number, max: number, bite: number, role: string, speed: number, drift: number,
 	radius: number, boss: boolean, skull: boolean, offset: number, top: number,
-	state: string, clock: number, attacks: number, slams: number, chain: number, lanes: { number }, half: number, tell: number, raged: boolean,
+	state: string, clock: number, attacks: number, slams: number, hits: number, chain: number, lanes: { number }, half: number, tell: number, raged: boolean,
 }
 export type Event = { kind: string, [string]: any }
 
@@ -116,7 +116,7 @@ local function addEnemy(self: any, spec: any, z: number)
 		role = if spec.boss then "boss" else spec.role, speed = role.speed, drift = role.drift,
 		id = spec.id, x = spec.x, z = z, hp = spec.hp, max = spec.hp, bite = spec.bite,
 		radius = spec.radius, boss = spec.boss == true, skull = spec.skull == true, offset = spec.offset or 0, top = z,
-		state = "walk", clock = 0, attacks = 0, slams = 0, chain = 0, lanes = {}, half = 0, tell = 0, raged = false, -- only the boss uses these
+		state = "walk", clock = 0, attacks = 0, slams = 0, hits = 0, chain = 0, lanes = {}, half = 0, tell = 0, raged = false, -- only the boss uses these
 	}
 	table.insert(self.enemies, enemy)
 	return enemy
@@ -179,9 +179,10 @@ local function chargeGate(self: any, row: number, x: number, amount: number): bo
 				return false -- full: shots pass again
 			end
 			gate.charge += amount
-			local steps = math.floor(gate.charge / gate.grow.per)
+			-- One projectile counts it up by one at most, so a few rockets cannot fill it from afar.
+			local steps = math.min(1, math.floor(gate.charge / gate.grow.per))
 			if steps > 0 then
-				gate.charge -= steps * gate.grow.per
+				gate.charge = math.min(gate.charge - gate.grow.per, gate.grow.per * 0.5)
 				signed = math.min(gate.grow.max, signed + steps * gate.grow.step)
 				gate.op, gate.value = if signed < 0 then "-" else "+", math.abs(signed)
 			end
@@ -421,7 +422,9 @@ local function moveBoss(self: any, e: Enemy, dt: number)
 			local plan = self.layout.boss
 			if plan.rage and not e.raged and e.hp < e.max * 0.5 then
 				e.raged = true
+				enter("roar")
 				self:emit({ kind = "bossRage", x = e.x, z = e.z })
+				return
 			end
 			local moves = if e.raged then plan.rage else plan.moves
 			local move = if e.attacks >= B.patience then "twin" else moves[e.attacks % #moves + 1]
@@ -452,13 +455,19 @@ local function moveBoss(self: any, e: Enemy, dt: number)
 				end
 			end
 			if caught then
-				lose(self, e.bite, self.x, self.z + 1, "boss")
+				e.hits += 1
+				lose(self, math.floor(e.bite * B.fury[math.min(e.hits, #B.fury)] + 0.5), self.x, self.z + 1, "boss")
 			end
 		end
 	elseif e.state == "again" then
 		if e.clock >= B.again then
 			e.chain -= 1
 			warn("single", math.max(B.brisk, e.tell * B.second))
+		end
+	elseif e.state == "roar" then
+		if e.clock >= B.roar then
+			enter("idle")
+			e.clock = B.pause
 		end
 	elseif e.clock >= (if e.state == "stun" then B.stun else B.rest) then
 		enter("idle")
