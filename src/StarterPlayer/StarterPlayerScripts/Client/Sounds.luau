@@ -13,6 +13,8 @@ return {
 		crateHit = { id = 9117969878, volume = 0.16, voices = 3, speed = 0.8, vary = 0.1 },
 		gateGood = { id = 9126073001, volume = 0.4, voices = 2, vary = 0.02 },
 		gateBad = { id = 9126229255, volume = 0.5, voices = 2, speed = 0.75 },
+		coin = { id = 9113728625, volume = 0.12, voices = 3, speed = 1.9, vary = 0.05 },
+		warn = { id = 9126229255, volume = 0.45, voices = 1, speed = 1.5, vary = 0 },
 		buy = { id = 9113728625, volume = 0.4, voices = 2 },
 		denied = { id = 9119717523, volume = 0.5, voices = 1, speed = 0.6 },
 		click = { id = 9119717529, volume = 0.5, voices = 2 },

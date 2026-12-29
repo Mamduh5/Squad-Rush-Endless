@@ -1,5 +1,5 @@
 --!strict
--- Pooled tracers, sparks, bursts, floating numbers and camera shake.
+-- Pooled tracers, sparks, bursts, flying coins, danger zones, floating numbers and shake.
 local Effects = {}
 local V, C = Vector3.new, CFrame.new
 local rgb = Color3.fromRGB
@@ -15,9 +15,9 @@ local TRACERS = 110
 local tracers: { BasePart }, frames: { CFrame } = {}, {}
 local shown = 0
 local STYLE = {
-	rifle = { V(0.26, 0.26, 5), rgb(255, 222, 110) },
-	shotgun = { V(0.3, 0.3, 2.4), rgb(255, 160, 74) },
-	machinegun = { V(0.22, 0.22, 4), rgb(255, 240, 150) },
+	rifle = { V(0.28, 0.28, 4.6), rgb(120, 214, 255) },
+	shotgun = { V(0.42, 0.42, 1.5), rgb(255, 150, 60) },
+	machinegun = { V(0.22, 0.22, 3.4), rgb(190, 255, 110) },
 }
 
 function Effects.setWeapon(name: string)
@@ -77,7 +77,7 @@ local function emit(set: Emitter, position: Vector3, amount: number)
 	set.emitters[i]:Emit(amount)
 end
 
-local muzzle: Emitter, spark: Emitter, puff: Emitter, goo: Emitter, chips: Emitter, stars: Emitter, blast: Emitter
+local muzzle: Emitter, spark: Emitter, puff: Emitter, goo: Emitter, chips: Emitter, stars: Emitter, blast: Emitter, rubble: Emitter
 
 ------------------------------------------------------------ floating numbers
 local labels: { any } = {}
@@ -124,7 +124,123 @@ function Effects.text(text: string, color: Color3, position: Vector3, big: numbe
 	l.gui.Enabled = true
 end
 
+------------------------------------------------------------- danger zones
+-- The Brute's warning: a red strip on the road that fills until the blow lands, then
+-- broken road bursts out of the same strip. What is painted is exactly what hits.
+local strips: { any } = {}
+local rocks: { any } = {}
+local danger: any = nil
+
+local function flat(color: Color3, material: Enum.Material): Part
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Color, p.Material, p.CFrame, p.Size = color, material, HIDDEN, Vector3.one
+	p.Parent = folder
+	return p
+end
+
+local function makeDanger()
+	for i = 1, 2 do
+		strips[i] = { back = flat(rgb(255, 60, 50), Enum.Material.Neon), fill = flat(rgb(255, 40, 30), Enum.Material.Neon), left = flat(rgb(255, 235, 120), Enum.Material.Neon), right = flat(rgb(255, 235, 120), Enum.Material.Neon) }
+		strips[i].back.Name = "Danger"
+		strips[i].back.Transparency, strips[i].fill.Transparency = 0.72, 0.35
+	end
+	for i = 1, 14 do
+		rocks[i] = { part = flat(if i % 3 == 0 then rgb(120, 124, 140) else rgb(78, 82, 96), Enum.Material.Slate), time = 9 }
+	end
+end
+
+function Effects.warn(lanes: { number }, half: number, seconds: number, bossZ: number, squadZ: number)
+	danger = { lanes = lanes, half = half, seconds = seconds, time = 0, near = squadZ - 9, far = bossZ - 4 }
+end
+
+local function clearDanger()
+	danger = nil
+	for _, s in strips do
+		s.back.CFrame, s.fill.CFrame, s.left.CFrame, s.right.CFrame = HIDDEN, HIDDEN, HIDDEN, HIDDEN
+	end
+end
+
+function Effects.slam(lanes: { number }, half: number, bossZ: number, squadZ: number)
+	clearDanger()
+	local per = math.floor(#rocks / #lanes)
+	for l, lane in lanes do
+		for i = 1, per do
+			local r = rocks[(l - 1) * per + i]
+			local along = (i - 0.5) / per
+			local z = bossZ - 6 + (squadZ - 4 - bossZ + 6) * along
+			local size = 1.6 + math.random() * 1.8
+			r.part.Size = V(size, size * 1.7, size)
+			r.at = C(lane + (math.random() * 2 - 1) * (half - 1), 0, -z) * CFrame.Angles(math.random() - 0.5, math.random() * 6, math.random() - 0.5)
+			r.time, r.size = -along * 0.12, size
+		end
+	end
+end
+
+local function drawDanger(dt: number)
+	if danger then
+		danger.time += dt
+		local k = math.min(1, danger.time / danger.seconds)
+		local length, middle = danger.far - danger.near, -(danger.far + danger.near) / 2
+		local blink = if k > 0.7 then math.floor(danger.time * 16) % 2 * 0.25 else 0
+		for i, lane in danger.lanes do
+			local s, width = strips[i], danger.half * 2
+			s.back.Size, s.back.CFrame = V(width, 0.05, length), C(lane, 0.07, middle)
+			s.fill.Size, s.fill.CFrame = V(width, 0.05, math.max(0.1, length * k)), C(lane, 0.1, -(danger.far - length * k / 2))
+			s.fill.Transparency = 0.45 - blink
+			s.left.Size, s.right.Size = V(0.35, 0.06, length), V(0.35, 0.06, length)
+			s.left.CFrame, s.right.CFrame = C(lane - danger.half, 0.12, middle), C(lane + danger.half, 0.12, middle)
+		end
+	end
+	for _, r in rocks do
+		if r.time < 0.9 then
+			local before = r.time
+			r.time += dt
+			if r.time >= 0.9 then
+				r.part.CFrame = HIDDEN
+			elseif r.time > 0 then
+				if before <= 0 then
+					emit(rubble, r.at.Position + V(0, 1, 0), 5)
+				end
+				local up = if r.time < 0.1 then r.time / 0.1 elseif r.time > 0.55 then 1 - (r.time - 0.55) / 0.35 else 1
+				r.part.CFrame = r.at + V(0, (up - 1) * r.size * 1.6 + 0.3, 0)
+			end
+		end
+	end
+end
+
+------------------------------------------------------------------- coins
+-- Coins hop out of a defeated enemy and fly to the squad.
+local coins: { any } = {}
+local nextCoin = 1
+
+function Effects.coin(from: Vector3)
+	local c = coins[nextCoin]
+	nextCoin = nextCoin % #coins + 1
+	c.from, c.time, c.side = from, 0, math.random() * 4 - 2
+end
+
+local function drawCoins(dt: number, squad: Vector3)
+	for i, c in coins do
+		if c.time < 0.75 then
+			c.time += dt
+			local t = c.time
+			if t >= 0.75 then
+				c.part.CFrame = HIDDEN
+				if Effects.onCoin then
+					Effects.onCoin()
+				end
+			else
+				local hop = c.from + V(c.side * math.min(t, 0.4) * 2, math.sin(math.min(1, t / 0.45) * math.pi) * 3.4, 0)
+				local pull = math.clamp((t - 0.35) / 0.4, 0, 1) ^ 2
+				c.part.CFrame = C(hop:Lerp(squad + V(0, 3, 0), pull)) * CFrame.Angles(0, t * 11 + i, 0)
+			end
+		end
+	end
+end
+
 ------------------------------------------------------------------ public
+Effects.onCoin = nil :: (() -> ())?
 function Effects.init()
 	host = Instance.new("Part")
 	host.Anchored, host.CanCollide, host.CanQuery, host.CanTouch, host.Transparency = true, false, false, false, 1
@@ -162,6 +278,11 @@ function Effects.init()
 		Lifetime = NumberRange.new(0.5, 0.9), Speed = NumberRange.new(14, 30), SpreadAngle = Vector2.new(75, 75), Acceleration = V(0, -60, 0),
 		Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-400, 400), LightInfluence = 0.6,
 	})
+	rubble = makeEmitter(8, {
+		Texture = square, Color = ColorSequence.new(rgb(150, 154, 172), rgb(84, 88, 104)), Size = sequence(0.7, 0.5, 0),
+		Lifetime = NumberRange.new(0.35, 0.6), Speed = NumberRange.new(10, 22), SpreadAngle = Vector2.new(60, 60), Acceleration = V(0, -60, 0),
+		Rotation = NumberRange.new(0, 360), LightInfluence = 0.7,
+	})
 	stars = makeEmitter(6, {
 		Texture = star, Color = ColorSequence.new(rgb(150, 235, 255), rgb(90, 160, 255)), LightEmission = 0.8, Size = sequence(1.3, 0),
 		Lifetime = NumberRange.new(0.4, 0.8), Speed = NumberRange.new(8, 20), SpreadAngle = Vector2.new(180, 180), Acceleration = V(0, 14, 0),
@@ -171,6 +292,14 @@ function Effects.init()
 		Lifetime = NumberRange.new(0.25, 0.5), Speed = NumberRange.new(5, 14), SpreadAngle = Vector2.new(180, 180), Rotation = NumberRange.new(0, 360),
 	})
 	makeLabels()
+	makeDanger()
+	for i = 1, 12 do
+		local c = game.ReplicatedStorage.Assets.Coin:Clone()
+		c.Size *= 0.62
+		c.CastShadow, c.CFrame = false, HIDDEN
+		c.Parent = folder
+		coins[i] = { part = c, time = 9 }
+	end
 	folder.Parent = workspace
 end
 
@@ -212,7 +341,9 @@ function Effects.bump(amount: number)
 	Effects.shake = math.min(1.4, math.max(Effects.shake, amount))
 end
 
-function Effects.update(dt: number)
+function Effects.update(dt: number, squad: Vector3)
+	drawDanger(dt)
+	drawCoins(dt, squad)
 	Effects.shake = math.max(0, Effects.shake - dt * 2.6)
 	for _, l in labels do
 		if l.time < 1 then
@@ -236,6 +367,13 @@ function Effects.clear()
 		tracers[i].CFrame = HIDDEN
 	end
 	shown = 0
+	clearDanger()
+	for _, r in rocks do
+		r.time, r.part.CFrame = 9, HIDDEN
+	end
+	for _, c in coins do
+		c.time, c.part.CFrame = 9, HIDDEN
+	end
 	for _, l in labels do
 		l.time = 9
 		l.gui.Enabled = false

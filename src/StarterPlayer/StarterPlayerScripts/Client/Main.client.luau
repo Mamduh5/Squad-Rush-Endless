@@ -1,6 +1,7 @@
 --!strict
--- The game loop: input, prediction, drawing. The server confirms every outcome.
+-- The game flow: lobby, stage, result. Predicts and draws; the server confirms every outcome.
 local GuiService = game:GetService("GuiService")
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -9,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 ReplicatedStorage:WaitForChild("Assets"):WaitForChild("Scenery")
+local Places = require(Shared:WaitForChild("Places"))
 local Rules = require(Shared:WaitForChild("Rules"))
 local Stage = require(Shared:WaitForChild("Stage"))
 local Sim = require(Shared:WaitForChild("Sim"))
@@ -18,27 +20,35 @@ local Units = require(folder:WaitForChild("Units"))
 local Effects = require(folder:WaitForChild("Effects"))
 local Props = require(folder:WaitForChild("Props"))
 local Audio = require(folder:WaitForChild("Audio"))
+local Leader = require(folder:WaitForChild("Leader"))
+local Ui = require(folder:WaitForChild("Ui"))
 local Hud = require(folder:WaitForChild("Hud"))
+local Menus = require(folder:WaitForChild("Menus"))
+local Lobby = require(folder:WaitForChild("Lobby"))
 local Sounds = require(folder:WaitForChild("Sounds"))
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local request = remotes:WaitForChild("Request") :: RemoteFunction
 local steer = remotes:WaitForChild("Steer") :: RemoteEvent
 local results = remotes:WaitForChild("Result") :: RemoteEvent
+local updates = remotes:WaitForChild("Update") :: RemoteEvent
 
 local TICK = Rules.TICK
+local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local V, C = Vector3.new, CFrame.new
+local rgb = Color3.fromRGB
 
 local profile: any
 local sim: any
 local run: any
-local mode = "base" -- base, play, over
+local mode = "loading" -- loading, lobby, play, over, result
 local clock, over, spare = 0, 0, 0
 local goal, lean, lastX = 0, 0, 0
 local pending = buffer.create(240)
 local queued = 0
 local outcome: any
+local shownWin = false
 local busy = false
 
 ------------------------------------------------------------------------ input
@@ -72,9 +82,12 @@ local confirm = action("Confirm", Enum.InputActionType.Bool, {
 inputs.Parent = ReplicatedStorage
 
 local FOLLOW = 0.42 -- how much of the squad's sideways movement the camera follows
-local CAMERA = V(0, 20.5, 19)
-local AIM = V(0, 0, -23)
+local CAMERA, AIM = V(0, 17.5, 17.5), V(0, 0, -25)
 local holding = false
+
+local function tall(): boolean
+	return camera.ViewportSize.Y > camera.ViewportSize.X * 1.15
+end
 
 -- Road width, in studs, covered by the full screen at the squad.
 local function screenWidth(): number
@@ -131,6 +144,11 @@ local function handle(e: any, root: CFrame)
 		Audio.play(if e.boss then "bossDown" else "kill", 0.05)
 		if e.boss then
 			Effects.bump(1.4)
+			for i = 1, 10 do
+				Effects.coin(at(e.x + math.random(-4, 4), 3, e.z + math.random(-3, 3)))
+			end
+		else
+			Effects.coin(at(e.x, 1.5, e.z))
 		end
 	elseif kind == "crash" then
 		Units.killEnemy(e.id, e.x, e.z, false, true)
@@ -139,7 +157,7 @@ local function handle(e: any, root: CFrame)
 		if e.count > 0 then
 			Units.casualties(e.count, sim.army, e.x - sim.x, root)
 			Effects.text("−" .. Rules.format(e.count), Color3.fromRGB(255, 96, 88), at(e.x, 5, e.z + 1), 0.8)
-			Effects.bump(if e.cause == "boss" then 0.8 else 0.4)
+			Effects.bump(if e.cause == "boss" then 1.2 else 0.4)
 			Audio.play("loss", 0.07)
 		end
 	elseif kind == "gate" then
@@ -181,9 +199,26 @@ local function handle(e: any, root: CFrame)
 	elseif kind == "boss" then
 		Audio.play("roar")
 		Effects.bump(0.7)
-	elseif kind == "bossHit" then
-		Effects.crash(at(e.x, 1, e.z - 4))
+	elseif kind == "bossWarn" then
+		Effects.warn(e.lanes, e.half, e.time, e.z, sim.z)
+		Audio.play("warn")
+		local mine = false
+		for _, lane in e.lanes do
+			mine = mine or math.abs(sim.x - lane) < e.half + sim:halfWidth() * 0.45
+		end
+		if mine then
+			Hud.shout("MOVE!", rgb(255, 92, 80), e.time * 0.8)
+		end
+	elseif kind == "bossSlam" then
+		Effects.slam(e.lanes, e.half, e.z, sim.z)
+		Effects.bump(0.9)
 		Audio.play("stomp")
+		if e.caught then
+			Hud.shout("HIT!", rgb(255, 92, 80), 0.7)
+		else
+			Hud.shout('DODGED!\n<font size="30" color="#FFFFFF">Brute stunned: double damage</font>', rgb(255, 214, 70), 1.3)
+			Audio.play("gateGood")
+		end
 	elseif kind == "win" then
 		Audio.play("win")
 	elseif kind == "lose" then
@@ -201,116 +236,209 @@ local function send()
 	end
 end
 
-local function toBase(result: any?)
-	mode = "base"
-	run, sim = nil, nil
-	Units.clearEnemies()
-	Effects.clear()
-	Props.clear()
-	World.start(profile.stage)
-	Units.setWeapon(profile.weapon)
-	Units.clearSquad()
-	Units.setCount(Rules.armySize(profile.army), true)
-	Hud.showBase(profile, result)
-	Hud.busy(false)
-	Audio.music(true, 0.16)
-end
-
-local function begin()
-	if busy or mode ~= "base" then
-		return
-	end
-	busy = true
-	Hud.busy(true)
-	Audio.play("click")
-	local ok, reply = pcall(function()
-		return request:InvokeServer("start")
-	end)
-	busy = false
-	if not ok or not reply or not reply.run then
-		Hud.busy(false)
-		return
-	end
-	run = reply.run
-	outcome = nil
-	local layout = Stage.generate(run.stage, run.relief)
-	sim = Sim.new({ layout = layout, army = run.army, ratio = run.ratio, weapon = run.weapon })
-	sim.events = {}
-	queued, spare, over = 0, 0, 0
-	goal, lean, lastX, holding = 0, 0, 0, false
-	World.start(run.stage)
-	Props.start(layout)
-	Units.setWeapon(run.weapon)
-	Units.clearSquad()
-	Units.setCount(run.army, true)
-	Effects.setWeapon(run.weapon)
-	Hud.showPlay(run.stage, layout.elite, run.weapon)
-	mode = "play"
-	Audio.music(true, 0.3)
-end
-
-local function ask(what: string, argument: any?): any
+local function ask(what: string, argument: any?): (any, any)
 	local ok, reply = pcall(function()
 		return request:InvokeServer(what, argument)
 	end)
 	if ok and reply then
-		profile = reply.profile
-		return reply.ok
+		profile = reply.profile or profile
+		return reply.ok, reply
 	end
-	return false
+	return false, nil
 end
 
-Hud.onStart = begin
-Hud.onBuy = function(kind: string)
-	if busy or mode ~= "base" then
+local function playerList(shown: boolean)
+	pcall(function()
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, shown and not tall())
+	end)
+end
+
+local function refresh()
+	Menus.refresh(profile)
+	if mode == "result" then
+		Hud.refresh(profile)
+	end
+end
+
+local function clearStage()
+	run, sim = nil, nil
+	Units.clearEnemies()
+	Units.clearSquad()
+	Effects.clear()
+	Props.clear()
+end
+
+local function showLobby(first: boolean?)
+	mode = "lobby"
+	clearStage()
+	Leader.remove()
+	World.lobby()
+	Hud.hideAll()
+	Lobby.enter(if first then nil else Places.RETURN)
+	Menus.refresh(profile)
+	Menus.show(true, true)
+	Menus.busy(false)
+	playerList(true)
+	Audio.music(true, 0.16)
+end
+
+local function toLobby()
+	if busy or mode == "lobby" then
 		return
 	end
 	busy = true
-	local ok = ask("buy", kind)
+	Hud.curtain("LOBBY", function()
+		ask("lobby")
+		showLobby()
+	end)
 	busy = false
-	if mode == "base" then
-		Hud.refresh(profile)
-		if ok then
-			Hud.bought(kind)
-			Audio.play("buy")
-			Units.setWeapon(profile.weapon)
-			Units.setCount(Rules.armySize(profile.army))
-			Effects.join(V(0, 2, 0))
-		else
-			Hud.denied(kind)
-			Audio.play("denied")
-		end
-	end
 end
-Hud.onSelect = function(name: string)
-	if profile.weapons[name] then
-		Audio.play("click")
-		ask("select", name)
-		if mode == "base" then
-			Hud.refresh(profile)
+
+-- The squad celebrates (or regroups) on the road while the result is on screen.
+local function toResult()
+	mode = "result"
+	shownWin = outcome.win
+	clearStage()
+	World.start(outcome.stage)
+	Units.setWeapon(profile.weapon)
+	Units.setCount(if outcome.win then outcome.army else Rules.startingArmy(profile), true)
+	Leader.build(profile.weapon)
+	Hud.showResult(profile, outcome)
+	Hud.busy(false)
+	Menus.refresh(profile)
+	Menus.show(false, true)
+	Audio.music(true, 0.16)
+end
+
+local function begin()
+	if busy or (mode ~= "lobby" and mode ~= "result") then
+		return
+	end
+	busy = true
+	Menus.busy(true)
+	Hud.busy(true)
+	Audio.play("click")
+	Leader.build(profile.weapon) -- copy the avatar before the server moves it away
+	local ok, reply = ask("start")
+	if not ok or not reply or not reply.run then
+		busy = false
+		Menus.busy(false)
+		Hud.busy(false)
+		if mode == "lobby" then
+			Leader.remove()
+		end
+		return
+	end
+	local layout = Stage.generate(reply.run.stage, reply.run.relief)
+	Hud.curtain((if layout.elite then "ELITE " else "") .. `STAGE {Rules.format(reply.run.stage)}`, function()
+		Lobby.exit()
+		clearStage()
+		run = reply.run
+		outcome = nil
+		sim = Sim.new({ layout = layout, army = run.army, ratio = run.ratio, weapon = run.weapon })
+		sim.events = {}
+		queued, spare, over = 0, 0, 0
+		goal, lean, lastX, holding = 0, 0, 0, false
+		World.start(run.stage)
+		Props.start(layout)
+		Units.setWeapon(run.weapon)
+		Units.setCount(run.army, true)
+		Effects.setWeapon(run.weapon)
+		Menus.show(false, false)
+		playerList(false)
+		Hud.showPlay(run, layout.elite, Rules.boost(profile.boosts, "coins"))
+		mode = "play"
+		Audio.music(true, 0.3)
+	end)
+	busy = false
+end
+
+local function buy(kind: string?, gems: boolean?)
+	if not kind or busy or (mode ~= "lobby" and mode ~= "result") then
+		return
+	end
+	busy = true
+	local ok = ask(if gems then "boost" else "buy", kind)
+	busy = false
+	if mode ~= "lobby" and mode ~= "result" then
+		return
+	end
+	refresh()
+	local screen: any = if mode == "result" then Hud else Menus
+	if ok then
+		screen.bought(kind, gems)
+		Audio.play("buy")
+		if mode == "result" then
 			Units.setWeapon(profile.weapon)
+			if kind == "army" and not shownWin then
+				Units.setCount(Rules.startingArmy(profile))
+			end
+			Effects.join(V(0, 2, 0))
 		end
 	else
-		Hud.onBuy(name)
+		screen.denied(kind, gems)
+		Audio.play("denied")
 	end
 end
-Hud.onRetreat = function()
-	if mode == "play" then
-		mode = "over"
-		over = 1.2
-		send()
-		ask("retreat")
-	end
-end
+
 local muted = false
-Hud.onMute = function()
-	muted = not muted
-	Audio.mute(muted)
-	Hud.muted(muted)
+Menus.on = {
+	start = begin,
+	buy = buy,
+	boost = function(name: string) buy(name, true) end,
+	select = function(name: string)
+		if busy or profile.weapon == name then
+			return
+		end
+		Audio.play("click")
+		ask("select", name)
+		refresh()
+		Menus.bought(name)
+	end,
+	-- Only Roblox's own prompt can take Robux, and only a server receipt adds gems.
+	gems = function(product: any)
+		if product.id > 0 and Menus.canBuyPack(product) then
+			MarketplaceService:PromptProductPurchase(player, product.id)
+		else
+			Audio.play("denied")
+		end
+	end,
+	mute = function()
+		muted = not muted
+		Audio.mute(muted)
+		Menus.muted(muted)
+	end,
+	opened = function() Audio.play("click") end,
+}
+Hud.on = {
+	next = begin,
+	lobby = toLobby,
+	buy = buy,
+	retreat = function()
+		if mode == "play" then
+			mode = "over"
+			over = -1e9
+			send()
+			toLobby()
+		end
+	end,
+	tick = function() Audio.play("coin") end,
+}
+Lobby.onPad = function(kind: string?)
+	if mode ~= "lobby" then
+		return
+	end
+	if kind == "battle" then
+		begin()
+	elseif kind then
+		Menus.open(kind)
+	else
+		Menus.close()
+	end
 end
 confirm.Pressed:Connect(function()
-	-- A focused button already handles its own activation.
-	if mode == "base" and not GuiService.SelectedObject then
+	-- In the lobby these keys jump. A focused button already handles its own activation.
+	if mode == "result" and not GuiService.SelectedObject then
 		begin()
 	end
 end)
@@ -321,145 +449,191 @@ results.OnClientEvent:Connect(function(result)
 		outcome = result
 	end
 end)
+updates.OnClientEvent:Connect(function(new, granted)
+	profile = new
+	refresh()
+	if granted and granted.gems then
+		Audio.play("buy")
+		Menus.bought("gems", true)
+	end
+end)
+
+local function fetchBoard()
+	local ok, reply = pcall(function()
+		return request:InvokeServer("board")
+	end)
+	if ok and reply and reply.list then
+		Menus.setBoard(reply)
+		Lobby.board(reply)
+	end
+end
 
 ------------------------------------------------------------------------- hints
 local function hints()
-	if run.stage > 1 then
-		return
-	end
-	local layout, z = sim.layout, sim.z
 	local text: string? = nil
-	if z < 42 then
-		text = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "Drag to move. Your squad shoots by itself." else "Move with the mouse or A / D. Your squad shoots by itself."
-	else
-		local row, crate = layout.rows[sim.nextRow], nil
-		for _, c in sim.crates do
-			if c.state == "up" and c.z > z then
-				crate = c
-				break
+	if run.stage <= 2 and sim.status == "boss" then
+		local state = sim.bossEntity and sim.bossEntity.state
+		text = if state == "warn" then "Get out of the red zone!" elseif sim.bossTime < 4 then "Dodge the Brute's slam to stun it" else nil
+	elseif run.stage == 1 then
+		local layout, z = sim.layout, sim.z
+		if z < 42 then
+			text = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "Drag to move. Your squad shoots by itself." else "Move with the mouse or A / D. Your squad shoots by itself."
+		else
+			local row, crate = layout.rows[sim.nextRow], nil
+			for _, c in sim.crates do
+				if c.state == "up" and c.z > z then
+					crate = c
+					break
+				end
 			end
-		end
-		if crate and crate.z - z < 80 then
-			text = "Shoot a crate open before you reach it."
-		elseif row and row.z - z < 60 and sim.nextRow == 1 then
-			text = "Run through a gate to change your squad."
-		elseif sim.status == "boss" and sim.bossTime < 4 then
-			text = "Bring down the Brute before it reaches you!"
+			if crate and crate.z - z < 80 then
+				text = "Shoot a crate open before you reach it."
+			elseif row and row.z - z < 60 and sim.nextRow == 1 then
+				text = "Run through a gate to recruit soldiers for this stage."
+			end
 		end
 	end
 	Hud.hint(text)
 end
 
 -------------------------------------------------------------------------- frame
-local function drawCamera(x: number, z: number, dt: number)
+local function leaderZ(): number
+	return math.sqrt(math.min(#Units.squad, Rules.MAX_VISIBLE)) * 0.72 + 1.1
+end
+
+local function drawCamera(x: number, z: number)
 	local shake = Effects.shake ^ 2 * 0.7
 	local jolt = V(math.noise(clock * 22, 1) * shake, math.noise(clock * 22, 9) * shake, 0)
 	local eye = V(x * FOLLOW, 0, -z) + CAMERA + jolt
 	camera.CFrame = CFrame.lookAt(eye, V(x * FOLLOW, 0, -z) + AIM + jolt)
 end
 
-local baseAngle = 0
-local function drawBase(dt: number)
-	-- A slow look at the squad from the front quarter.
-	baseAngle += dt
+local angle = 0
+local function drawResult(dt: number)
+	-- A slow look at the squad from the front quarter, above the result sheet.
+	angle += dt
 	local size = math.min(#Units.squad, Rules.MAX_VISIBLE)
-	local far = 9 + math.sqrt(size) * 1.9
-	local a = math.rad(24) + math.sin(baseAngle * 0.35) * 0.16
-	local tall = camera.ViewportSize.Y > camera.ViewportSize.X
-	if tall then
-		far *= 1.6
+	local far = 9.5 + math.sqrt(size) * 1.8
+	local a = math.rad(20) + math.sin(angle * 0.35) * 0.16
+	if tall() then
+		far *= 1.55
 	end
-	local eye = V(math.sin(a) * far, 3.6 + far * 0.3, -math.cos(a) * far)
-	camera.CFrame = CFrame.lookAt(eye, V(0, 0.2 - far * 0.1, 0))
-	Units.drawSquad(C(), dt, 0, if outcome and outcome.win then "cheer" else "aim", clock)
+	local eye = V(math.sin(a) * far, 3.4 + far * 0.22, -math.cos(a) * far)
+	camera.CFrame = CFrame.lookAt(eye, V(0, 0.4 - far * 0.13, 0))
+	Units.drawSquad(C(), dt, 0, if shownWin then "cheer" else "aim", clock)
+	Leader.draw(C(0, 0, -leaderZ() - 1.6), if shownWin then "cheer" else "aim")
+end
+
+local function stepStage(dt: number)
+	readKeys(dt)
+	spare += dt
+	while spare >= TICK and mode == "play" do
+		spare -= TICK
+		local byte = math.round(goal * 10)
+		Units.remember(sim.enemies)
+		sim:step(byte / 10)
+		buffer.writei8(pending, queued, byte)
+		queued += 1
+		if queued >= 12 then
+			send()
+		end
+		local root = C(sim.x, 0, -sim.z)
+		for _, e in sim.events do
+			-- A failed effect must never stop the stage.
+			local ok, problem = pcall(handle, e, root)
+			if not ok then
+				warn(`[SquadRush] {e.kind}: {problem}`)
+			end
+		end
+		table.clear(sim.events)
+		if sim.status == "win" or sim.status == "lose" then
+			send()
+			mode = "over"
+			over = 0
+			Hud.hint(nil)
+		end
+	end
+	if mode == "play" then
+		hints()
+	end
+end
+
+local function drawStage(dt: number)
+	local slow = dt
+	if mode == "over" then
+		over += dt
+		if sim.status == "win" and over < 0.7 then
+			slow = dt * 0.35 -- savour the Brute going down
+		end
+	end
+	local late = if mode == "play" then TICK - spare else 0
+	local z = sim.z - (if sim.status == "run" then Rules.ADVANCE * late else 0)
+	local x = sim.x
+	local speed = (x - lastX) / math.max(dt, 1e-3)
+	lastX = x
+	lean += (math.clamp(speed * 0.008, -0.24, 0.24) - lean) * (1 - math.exp(-16 * dt))
+	local root = C(x, 0, -z)
+	local stance = if sim.status == "run" and mode == "play" then "run" elseif sim.status == "win" then "cheer" else "aim"
+	debug.profilebegin("SR units")
+	Units.drawSquad(root, slow, lean, stance, clock)
+	local lost = sim.status == "lose"
+	Leader.draw(root * C(0, 0, -leaderZ()) * CFrame.Angles(0, 0, -lean), if lost then "down" else stance, if lost then over else 0)
+	Units.drawEnemies(sim.enemies, 1 - late / TICK, slow, clock, sim.z)
+	Units.drawFalling(slow)
+	debug.profileend()
+	debug.profilebegin("SR effects")
+	Effects.drawBullets(if mode == "play" then sim.bullets else {}, sim.weapon.speed * late, late)
+	Effects.update(slow, V(x, 0, -z))
+	debug.profileend()
+	debug.profilebegin("SR props")
+	Props.update(z, dt)
+	World.update(z)
+	debug.profileend()
+	drawCamera(x, z)
+	debug.profilebegin("SR hud")
+	Hud.update(sim, V(x, 5.1, -z - leaderZ()))
+	debug.profileend()
+	if mode == "over" and over > (if sim.status == "win" then 1.7 else 1.3) then
+		Hud.hideCount()
+		if outcome then
+			toResult()
+		elseif over > 6 then
+			-- The server never confirmed this run. Return with its real profile.
+			over = -1e9
+			task.spawn(toLobby)
+		end
+	end
 end
 
 local function frame(dt: number)
 	dt = math.min(dt, 0.1)
 	clock += dt
-	camera.CameraType = Enum.CameraType.Scriptable
-	camera.FieldOfView = 60
-	if mode == "base" then
-		if profile then
-			drawBase(dt)
-		end
-	elseif sim then
-		if mode == "play" then
-			readKeys(dt)
-			spare += dt
-			while spare >= TICK and mode == "play" do
-				spare -= TICK
-				local byte = math.round(goal * 10)
-				Units.remember(sim.enemies)
-				sim:step(byte / 10)
-				buffer.writei8(pending, queued, byte)
-				queued += 1
-				if queued >= 12 then
-					send()
-				end
-				local root = C(sim.x, 0, -sim.z)
-				for _, e in sim.events do
-					-- A failed effect must never stop the stage.
-					local ok, problem = pcall(handle, e, root)
-					if not ok then
-						warn(`[SquadRush] {e.kind}: {problem}`)
-					end
-				end
-				table.clear(sim.events)
-				if sim.status == "win" or sim.status == "lose" then
-					send()
-					mode = "over"
-					over = 0
-					Hud.hint(nil)
-				end
-			end
+	if mode == "lobby" then
+		debug.profilebegin("SR lobby")
+		Lobby.update(dt, clock)
+		debug.profileend()
+	elseif mode ~= "loading" then
+		camera.CameraType = Enum.CameraType.Scriptable
+		camera.FieldOfView = 60
+		if mode == "result" then
+			drawResult(dt)
+			Effects.update(dt, Vector3.zero)
+		elseif sim then
 			if mode == "play" then
-				hints()
+				debug.profilebegin("SR sim")
+				stepStage(dt)
+				debug.profileend()
 			end
-		end
-		local slow = dt
-		if mode == "over" then
-			over += dt
-			if sim.status == "win" and over < 0.7 then
-				slow = dt * 0.35 -- savour the Brute going down
-			end
-		end
-		local late = if mode == "play" then TICK - spare else 0
-		local z = sim.z - (if sim.status == "run" then Rules.ADVANCE * late else 0)
-		local x = sim.x
-		local speed = (x - lastX) / math.max(dt, 1e-3)
-		lastX = x
-		lean += (math.clamp(speed * 0.008, -0.24, 0.24) - lean) * (1 - math.exp(-16 * dt))
-		local root = C(x, 0, -z)
-		local stance = if sim.status == "run" and mode == "play" then "run" elseif sim.status == "win" then "cheer" else "aim"
-		Units.drawSquad(root, slow, lean, stance, clock)
-		Units.drawEnemies(sim.enemies, 1 - late / TICK, slow, clock, sim.z)
-		Units.drawFalling(slow)
-		Effects.drawBullets(if mode == "play" then sim.bullets else {}, sim.weapon.speed * late, late)
-		Effects.update(slow)
-		Props.update(z, dt)
-		World.update(z)
-		drawCamera(x, z, dt)
-		Hud.update(sim, V(x, 4.6 + sim:halfWidth() * 0.25, -z + 0.5))
-		if mode == "over" and over > (if sim.status == "win" then 1.7 else 1.3) then
-			Hud.hideCount()
-			if outcome then
-				toBase(outcome)
-			elseif over > 6 then
-				-- The server never confirmed this run. Return with its real profile.
-				over = -1e9
-				task.spawn(function()
-					ask("retreat")
-					toBase(nil)
-				end)
-			end
+			drawStage(dt)
 		end
 	end
 	Units.flush()
 end
 
 ------------------------------------------------------------------------- start
-for _, item in { Enum.CoreGuiType.Backpack, Enum.CoreGuiType.Health, Enum.CoreGuiType.EmotesMenu, Enum.CoreGuiType.PlayerList } do
+local gui = Ui.make("ScreenGui", { Name = "SquadRush", ResetOnSpawn = false, IgnoreGuiInset = true, ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player:WaitForChild("PlayerGui"))
+local scale = Ui.make("UIScale", {}, gui)
+for _, item in { Enum.CoreGuiType.Backpack, Enum.CoreGuiType.Health, Enum.CoreGuiType.EmotesMenu } do
 	pcall(function()
 		StarterGui:SetCoreGuiEnabled(item, false)
 	end)
@@ -468,8 +642,22 @@ World.init()
 Units.root.Parent = workspace
 Props.root.Parent = workspace
 Effects.init()
+Effects.onCoin = function() Audio.play("coin", 0.06) end
 Audio.init(Sounds.clips, Sounds.music)
-Hud.init(Effects.anchor())
+Menus.init(gui)
+Hud.init(gui, Effects.anchor())
+Lobby.init()
+local function fit()
+	local v = camera.ViewportSize
+	-- Upright phones get a narrower layout, so everything on it is larger.
+	local upright = tall()
+	scale.Scale = if upright then math.clamp(math.min(v.X / 540, v.Y / 860), 0.45, 1.7) else math.clamp(math.min(v.X / 860, v.Y / 520), 0.45, 1.25)
+	CAMERA = if upright then V(0, 20.5, 19) else V(0, 17.5, 17.5)
+	Hud.fit(upright)
+	Menus.fit(upright)
+end
+camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+fit()
 RunService.RenderStepped:Connect(frame)
 
 repeat
@@ -478,5 +666,16 @@ repeat
 		task.wait(1)
 	end
 until profile
-toBase(nil)
+if not player.Character then
+	player.CharacterAdded:Wait()
+end
+showLobby(true)
+player.CharacterAdded:Connect(function(character)
+	local human = character:WaitForChild("Humanoid", 10)
+	if mode == "lobby" and human then
+		camera.CameraSubject = human
+	end
+end)
+remotes:GetAttributeChangedSignal("Board"):Connect(fetchBoard)
+task.spawn(fetchBoard)
 task.spawn(Units.warm)

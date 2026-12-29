@@ -1,245 +1,192 @@
 --!strict
--- One interface for the whole loop. Between stages a single sheet shows the result,
--- upgrades, weapons and one big button. During a stage only the essentials remain.
-local Players = game:GetService("Players")
+-- The interface during a stage and right after it. While fighting, only what matters now
+-- is on screen; what belongs to this stage only is orange, what is kept is gold or green.
 local TweenService = game:GetService("TweenService")
 local Rules = require(game.ReplicatedStorage.Shared.Rules)
+local Ui = require(script.Parent.Ui)
 
 local Hud = {}
-local rgb = Color3.fromRGB
-local INK, PANEL, CARD = rgb(20, 25, 42), rgb(30, 37, 60), rgb(46, 56, 88)
-local WHITE, SOFT = rgb(255, 255, 255), rgb(176, 188, 218)
-local BLUE, GREEN, GOLD, RED = rgb(56, 142, 255), rgb(66, 200, 96), rgb(255, 204, 64), rgb(240, 82, 82)
-local TITLE = Font.new("rbxasset://fonts/families/FredokaOne.json")
-local BODY = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
-
-Hud.onStart = nil :: any
-Hud.onBuy = nil :: any
-Hud.onSelect = nil :: any
-Hud.onRetreat = nil :: any
-Hud.onMute = nil :: any
-
+Hud.on = {} :: { [string]: any } -- next, lobby, retreat, buy, shop
+local make, F = Ui.make, Rules.format
 local gui: ScreenGui
-local scale: UIScale
 local ui: { [string]: any } = {}
 
-local function make(class: string, props: { [string]: any }, parent: Instance?): any
-	local o = Instance.new(class) :: any
-	if o:IsA("GuiObject") then
-		o.BorderSizePixel = 0
-		o.BackgroundColor3 = PANEL
+local function fire(name: string, ...: any)
+	if Hud.on[name] then
+		Hud.on[name](...)
 	end
-	if o:IsA("TextLabel") or o:IsA("TextButton") then
-		o.BackgroundTransparency = 1
-		o.FontFace = BODY
-		o.TextColor3 = WHITE
-		o.Text = ""
-	end
-	if o:IsA("GuiButton") then
-		o.AutoButtonColor = false
-	end
-	for k, v in props do
-		o[k] = v
-	end
-	o.Parent = parent
-	return o
-end
-
-local function round(o: Instance, px: number)
-	make("UICorner", { CornerRadius = UDim.new(0, px) }, o)
-end
-
-local function outline(o: Instance, thickness: number, color: Color3?)
-	return make("UIStroke", { Thickness = thickness, Color = color or INK }, o)
-end
-
-local function pressable(button: GuiButton, action: () -> ())
-	local s = make("UIScale", {}, button)
-	local function to(value: number)
-		TweenService:Create(s, TweenInfo.new(0.08), { Scale = value }):Play()
-	end
-	button.MouseButton1Down:Connect(function() to(0.95) end)
-	button.MouseButton1Up:Connect(function() to(1) end)
-	button.MouseLeave:Connect(function() to(1) end)
-	button.Activated:Connect(action)
-end
-
-local function pop(o: GuiObject)
-	local s = o:FindFirstChildOfClass("UIScale") or make("UIScale", {}, o)
-	s.Scale = 1.18
-	TweenService:Create(s, TweenInfo.new(0.22, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 end
 
 --------------------------------------------------------------------- building
 local function buildPlay()
 	local play = make("Frame", { Name = "Play", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false }, gui)
 	ui.play = play
+	-- Red edges when soldiers fall.
+	ui.hurt = make("Frame", { Name = "Hurt", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BackgroundColor3 = Ui.RED, ZIndex = 0 }, play)
 
-	local top = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 12), Size = UDim2.fromOffset(440, 52), BackgroundTransparency = 1 }, play)
+	local top = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(400, 52), BackgroundTransparency = 1 }, play)
 	ui.top = top
-	ui.stageText = make("TextLabel", { Size = UDim2.new(1, 0, 0, 24), FontFace = TITLE, TextSize = 24 }, top)
-	outline(ui.stageText, 2.5)
-	local bar = make("Frame", { Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 16), BackgroundColor3 = INK }, top)
-	round(bar, 8)
-	outline(bar, 2)
-	ui.progress = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = BLUE }, bar)
-	round(ui.progress, 8)
-	make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.9, 0.5), Size = UDim2.fromOffset(4, 16), BackgroundColor3 = RED }, bar)
+	ui.stageText = Ui.text(top, "", 25, { Name = "Stage", Size = UDim2.new(1, 0, 0, 26) }, 2.5)
+	local bar, fill = Ui.bar(top, { Position = UDim2.fromOffset(0, 32), Size = UDim2.new(1, 0, 0, 15) }, Ui.BLUE)
+	ui.progress = fill
+	local skull = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.9, 0.5), Size = UDim2.fromOffset(20, 20), Rotation = 45, BackgroundColor3 = Ui.PURPLE }, bar)
+	Ui.border(skull, 2.5)
 
-	ui.boss = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.fromOffset(560, 40), BackgroundTransparency = 1, Visible = false }, play)
-	ui.bossName = make("TextLabel", { Size = UDim2.new(1, 0, 0, 20), FontFace = TITLE, TextSize = 20, Text = "BRUTE", TextColor3 = rgb(255, 214, 206) }, ui.boss)
-	outline(ui.bossName, 2)
-	local bb = make("Frame", { Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 18), BackgroundColor3 = INK }, ui.boss)
-	round(bb, 9)
-	outline(bb, 2)
-	ui.bossBar = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = RED }, bb)
-	round(ui.bossBar, 9)
+	ui.boss = make("Frame", { Name = "Boss", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 68), Size = UDim2.fromOffset(520, 44), BackgroundTransparency = 1, Visible = false }, play)
+	ui.bossName = Ui.text(ui.boss, "BRUTE", 22, { Size = UDim2.new(1, 0, 0, 22), TextColor3 = Color3.fromRGB(232, 190, 255) }, 2.5)
+	local _, bossFill = Ui.bar(ui.boss, { Position = UDim2.fromOffset(0, 25), Size = UDim2.new(1, 0, 0, 19) }, Ui.PURPLE)
+	ui.bossBar = bossFill
 
-	ui.power = make("TextLabel", {
-		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 18, 1, -18), Size = UDim2.fromOffset(230, 38), BackgroundTransparency = 0.2,
-		BackgroundColor3 = INK, TextSize = 19, RichText = true,
-	}, play)
-	round(ui.power, 12)
+	-- This stage only: coins shot loose, and power from crates.
+	ui.lootPill, ui.loot = Ui.pill(play, "Coin", Ui.GOLD, { Name = "Loot", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 12), Size = UDim2.fromOffset(140, 42) })
+	ui.power = make("TextLabel", { Name = "Power", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -16), Size = UDim2.fromOffset(236, 58), BackgroundTransparency = 0.15, BackgroundColor3 = Ui.INK, TextSize = 18, RichText = true }, play)
+	Ui.round(ui.power, 14)
+	ui.powerEdge = Ui.border(ui.power, 3, Ui.INK)
 
-	ui.retreat = make("TextButton", {
-		Position = UDim2.fromOffset(18, 14), Size = UDim2.fromOffset(104, 44), BackgroundTransparency = 0.2, BackgroundColor3 = INK, Text = "Retreat", TextSize = 19,
-	}, play)
-	round(ui.retreat, 12)
-	pressable(ui.retreat, function() Hud.onRetreat() end)
+	local out, outFace = Ui.button(play, { Name = "Retreat", Position = UDim2.fromOffset(16, 62), Size = UDim2.fromOffset(104, 44) }, Ui.GREY, function() fire("retreat") end)
+	ui.retreat = out
+	outFace.Text, outFace.TextSize = "Retreat", 18
 
-	ui.hint = make("TextLabel", {
-		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 66), Size = UDim2.fromOffset(620, 40), BackgroundTransparency = 0.15,
-		BackgroundColor3 = INK, TextScaled = true, Visible = false,
-	}, play)
-	make("UITextSizeConstraint", { MaxTextSize = 24 }, ui.hint)
+	ui.hint = make("TextLabel", { Name = "Hint", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 70), Size = UDim2.fromOffset(600, 40), BackgroundTransparency = 0.1, BackgroundColor3 = Ui.INK, TextScaled = true, Visible = false }, play)
+	make("UITextSizeConstraint", { MaxTextSize = 23 }, ui.hint)
 	make("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }, ui.hint)
-	round(ui.hint, 16)
+	Ui.round(ui.hint, 16)
+	ui.alarm = Ui.text(play, "", 46, { Name = "Alarm", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(700, 74), RichText = true, Visible = false }, 4)
 end
 
-local function upgradeCard(parent: Instance, x: number, kind: string, title: string)
-	local card = make("TextButton", { Position = UDim2.new(x, if x > 0 then 6 else 0, 0, 0), Size = UDim2.new(0.5, -6, 1, 0), BackgroundTransparency = 0, BackgroundColor3 = CARD }, parent)
-	round(card, 14)
-	make("TextLabel", { Position = UDim2.fromOffset(16, 9), Size = UDim2.new(1, -124, 0, 22), Text = title, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = SOFT }, card)
-	local value = make("TextLabel", { Position = UDim2.fromOffset(16, 31), Size = UDim2.new(1, -124, 0, 34), FontFace = TITLE, TextSize = 28, RichText = true, TextXAlignment = Enum.TextXAlignment.Left }, card)
-	local price = make("TextLabel", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(96, 48), BackgroundTransparency = 0, BackgroundColor3 = GREEN, FontFace = TITLE, TextSize = 23 }, card)
-	round(price, 12)
-	pressable(card, function() Hud.onBuy(kind) end)
-	ui[kind] = { card = card, value = value, price = price }
+local function goalCard(parent: Instance, index: number, title: string, icon: string): any
+	local c = make("Frame", { Position = UDim2.new((index - 1) / 3, (index - 1) * 4, 0, 0), Size = UDim2.new(1 / 3, -8, 1, 0), BackgroundColor3 = Ui.CARD }, parent)
+	Ui.round(c, 14)
+	Ui.border(c, 3)
+	Ui.icon(c, icon, { Position = UDim2.fromOffset(4, 2), Size = UDim2.fromOffset(46, 46) })
+	local name = Ui.text(c, title, 17, { Position = UDim2.fromOffset(50, 6), Size = UDim2.new(1, -54, 0, 20), TextXAlignment = Enum.TextXAlignment.Left }, 2)
+	local value = make("TextLabel", { Position = UDim2.fromOffset(50, 27), Size = UDim2.new(1, -54, 0, 20), TextSize = 17, RichText = true, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Ui.SOFT }, c)
+	local _, fill = Ui.bar(c, { Position = UDim2.fromOffset(10, 54), Size = UDim2.new(1, -20, 0, 11) }, Ui.GOLD)
+	return { card = c, name = name, value = value, fill = fill }
 end
 
-local function buildBase()
-	local base = make("Frame", { Name = "Base", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, gui)
-	ui.base = base
+local function buildResult()
+	local r = make("Frame", { Name = "Result", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false }, gui)
+	ui.result = r
+	ui.head = Ui.text(r, "", 54, { Name = "Head", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 58), Size = UDim2.fromOffset(640, 56) }, 5)
+	ui.record = Ui.text(r, "", 23, { Name = "Sub", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 108), Size = UDim2.fromOffset(640, 28), RichText = true }, 2.5)
 
-	ui.coins = make("TextLabel", {
-		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 14), Size = UDim2.fromOffset(168, 46), BackgroundTransparency = 0.1, BackgroundColor3 = INK,
-		FontFace = TITLE, TextSize = 26, TextColor3 = GOLD,
-	}, base)
-	round(ui.coins, 14)
-	ui.mute = make("TextButton", {
-		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -196, 0, 14), Size = UDim2.fromOffset(104, 46), BackgroundTransparency = 0.1, BackgroundColor3 = INK, Text = "Sound on", TextSize = 18,
-	}, base)
-	round(ui.mute, 14)
-	pressable(ui.mute, function() Hud.onMute() end)
-
-	ui.head = make("TextLabel", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 62), Size = UDim2.fromOffset(700, 78), FontFace = TITLE, TextSize = 70 }, base)
-	ui.headStroke = outline(ui.head, 5)
-	ui.sub = make("TextLabel", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 142), Size = UDim2.fromOffset(700, 64), TextSize = 26, RichText = true, TextYAlignment = Enum.TextYAlignment.Top }, base)
-	outline(ui.sub, 2.5)
-
-	local sheet = make("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(700, 268), BackgroundTransparency = 0.04, BackgroundColor3 = PANEL }, base)
-	round(sheet, 22)
-	outline(sheet, 3)
+	local sheet = make("Frame", { Name = "Sheet", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.fromOffset(660, 256) }, r)
+	Ui.round(sheet, 22)
+	Ui.border(sheet, 4)
 	ui.sheet = sheet
-	local up = make("Frame", { Position = UDim2.fromOffset(14, 14), Size = UDim2.new(1, -28, 0, 74), BackgroundTransparency = 1 }, sheet)
-	upgradeCard(up, 0, "army", "Starting squad")
-	upgradeCard(up, 0.5, "damage", "Damage")
-
-	local row = make("Frame", { Position = UDim2.fromOffset(14, 100), Size = UDim2.new(1, -28, 0, 66), BackgroundTransparency = 1 }, sheet)
-	ui.weapons = {}
-	for name, w in Rules.WEAPONS do
-		local b = make("TextButton", { Position = UDim2.new((w.order - 1) / 3, (w.order - 1) * 4, 0, 0), Size = UDim2.new(1 / 3, -8, 1, 0), BackgroundTransparency = 0, BackgroundColor3 = CARD }, row)
-		round(b, 14)
-		local stroke = make("UIStroke", { Thickness = 3, Color = BLUE, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
-		make("TextLabel", { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 26), Text = w.name, FontFace = TITLE, TextSize = 22 }, b)
-		local info = make("TextLabel", { Position = UDim2.fromOffset(0, 35), Size = UDim2.new(1, 0, 0, 22), TextSize = 17, TextColor3 = SOFT }, b)
-		pressable(b, function() Hud.onSelect(name) end)
-		ui.weapons[name] = { button = b, stroke = stroke, info = info }
+	ui.lines = {}
+	for i = 1, 4 do -- where the coins came from
+		local line = make("Frame", { Position = UDim2.new((i - 1) / 4, 0, 0, 5), Size = UDim2.new(0.25, 0, 0, 46), BackgroundTransparency = 1 }, sheet)
+		ui.lines[i] = {
+			amount = Ui.text(line, "", 26, { Size = UDim2.new(1, 0, 0, 28), TextColor3 = Ui.GOLD }, 2),
+			label = make("TextLabel", { Position = UDim2.fromOffset(0, 27), Size = UDim2.new(1, 0, 0, 18), TextSize = 16, TextColor3 = Ui.SOFT }, line),
+		}
 	end
-
-	ui.start = make("TextButton", { Position = UDim2.fromOffset(14, 180), Size = UDim2.new(1, -28, 0, 74), BackgroundTransparency = 0, BackgroundColor3 = GREEN, FontFace = TITLE, TextSize = 36 }, sheet)
-	round(ui.start, 18)
-	outline(ui.start, 2.5, rgb(18, 90, 40))
-	pressable(ui.start, function() Hud.onStart() end)
-	ui.notice = make("TextLabel", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -290), Size = UDim2.fromOffset(700, 30), TextSize = 20, TextColor3 = rgb(255, 214, 120), Visible = false }, base)
-	outline(ui.notice, 2)
+	local row = make("Frame", { Position = UDim2.fromOffset(14, 56), Size = UDim2.new(1, -28, 0, 122), BackgroundTransparency = 1 }, sheet)
+	ui.goals = { army = goalCard(row, 1, "SQUAD", "Soldier"), damage = goalCard(row, 2, "DAMAGE", "GunRifle"), gun = goalCard(row, 3, "SHOTGUN", "GunShotgun") }
+	for kind, g in ui.goals do
+		local b, face = Ui.button(g.card, { Name = "Quick_" .. kind, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -16, 0, 46) }, Ui.GREEN, function()
+			fire("buy", if kind == "gun" then ui.gunName else kind)
+		end)
+		g.icon = Ui.icon(face, "Coin", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), Size = UDim2.fromOffset(32, 32) })
+		g.button, g.face = b, face
+		face.TextSize = 21
+	end
+	ui.home, ui.homeFace = Ui.button(sheet, { Name = "Home", Position = UDim2.fromOffset(14, 187), Size = UDim2.new(0.32, -14, 0, 60) }, Ui.BLUE, function() fire("lobby") end)
+	ui.homeFace.Text, ui.homeFace.TextSize = "LOBBY", 28
+	ui.next, ui.nextFace = Ui.button(sheet, { Name = "Next", Position = UDim2.new(0.32, 10, 0, 187), Size = UDim2.new(0.68, -24, 0, 60) }, Ui.GREEN, function() fire("next") end)
+	ui.nextFace.TextSize = 30
 end
 
 local function buildCount(anchor: BasePart)
-	local a = anchor
-	local b = make("BillboardGui", { Size = UDim2.fromScale(4.8, 1.9), AlwaysOnTop = false, LightInfluence = 0, Adornee = a, ResetOnSpawn = false, StudsOffsetWorldSpace = Vector3.new(0, 1.4, 0), Enabled = false }, gui.Parent)
-	local pill = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = BLUE }, b)
+	local b = make("BillboardGui", { Name = "Count", Size = UDim2.fromScale(3.7, 1.45), AlwaysOnTop = false, LightInfluence = 0, Adornee = anchor, ResetOnSpawn = false, StudsOffsetWorldSpace = Vector3.new(0, 1.4, 0), Enabled = false }, gui.Parent)
+	local pill = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.BLUE }, b)
 	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, pill)
-	make("UIStroke", { Thickness = 3, Color = WHITE }, pill)
-	local t = make("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.86, 0.8), TextScaled = true, FontFace = TITLE }, pill)
-	ui.count = { spot = a, gui = b, pill = pill, text = t }
+	make("UIStroke", { Thickness = 3, Color = Ui.WHITE }, pill)
+	local t = make("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.86, 0.8), TextScaled = true, FontFace = Ui.TITLE }, pill)
+	ui.count = { spot = anchor, gui = b, pill = pill, text = t }
 end
 
-function Hud.init(anchor: BasePart)
-	gui = make("ScreenGui", { Name = "SquadRush", ResetOnSpawn = false, IgnoreGuiInset = true, ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, Players.LocalPlayer:WaitForChild("PlayerGui"))
-	scale = make("UIScale", {}, gui)
+function Hud.init(screen: ScreenGui, anchor: BasePart)
+	gui = screen
 	buildPlay()
-	buildBase()
+	buildResult()
 	buildCount(anchor)
-	local camera = workspace.CurrentCamera
-	local function fit()
-		local v = camera.ViewportSize
-		-- Upright phones get a narrower layout, so everything on it is larger.
-		local tall = v.Y > v.X * 1.15
-		scale.Scale = if tall then math.clamp(math.min(v.X / 540, v.Y / 860), 0.45, 1.7) else math.clamp(math.min(v.X / 760, v.Y / 640), 0.45, 1.7)
-		ui.top.Size = UDim2.fromOffset(if tall then 370 else 440, 52)
-		ui.top.Position = UDim2.new(0.5, if tall then 66 else 0, 0, 12)
-		ui.boss.Size = UDim2.fromOffset(if tall then 490 else 560, 40)
-		ui.hint.Size = UDim2.fromOffset(if tall then 510 else 620, 40)
-		ui.sheet.Size = UDim2.fromOffset(if tall then 516 else 700, 268)
-	end
-	camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
-	fit()
-	ui.base.Visible = false
+	ui.curtain = make("Frame", { Name = "Curtain", Size = UDim2.fromScale(1.2, 1.2), Position = UDim2.fromScale(-0.1, -1.3), BackgroundColor3 = Ui.INK, ZIndex = 20 }, gui)
+	ui.curtainText = Ui.text(ui.curtain, "", 60, { Size = UDim2.fromScale(1, 1), RichText = true, ZIndex = 21 }, 4)
+end
+
+function Hud.fit(tall: boolean)
+	ui.top.Size = UDim2.fromOffset(if tall then 250 else 400, 52)
+	ui.top.Position = UDim2.new(0.5, if tall then -10 else 0, 0, if tall then 56 else 10)
+	ui.lootPill.Position = UDim2.new(1, -16, 0, if tall then 58 else 12)
+	ui.lootPill.Size = UDim2.fromOffset(if tall then 126 else 140, 42)
+	ui.boss.Size = UDim2.fromOffset(if tall then 440 else 520, 44)
+	ui.boss.Position = UDim2.new(0.5, 0, 0, if tall then 116 else 68)
+	ui.retreat.Position = if tall then UDim2.new(1, -120, 1, -66) else UDim2.fromOffset(16, 62)
+	ui.hint.Size = UDim2.fromOffset(if tall then 500 else 600, 40)
+	ui.sheet.Size = UDim2.fromOffset(if tall then 516 else 660, 256)
+	ui.head.Position = UDim2.new(0.5, 0, 0, if tall then 130 else 58)
+	ui.record.Position = UDim2.new(0.5, 0, 0, if tall then 190 else 108)
+	ui.tall = tall
+end
+
+-- Covers the screen while the scene behind it changes.
+function Hud.curtain(words: string, change: () -> ())
+	ui.curtainText.Text = words
+	ui.curtain.Position = UDim2.fromScale(-0.1, -1.3)
+	TweenService:Create(ui.curtain, TweenInfo.new(0.22, Enum.EasingStyle.Quad), { Position = UDim2.fromScale(-0.1, -0.1) }):Play()
+	task.wait(0.24)
+	change()
+	task.wait(0.28)
+	TweenService:Create(ui.curtain, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromScale(-0.1, 1.2) }):Play()
 end
 
 ---------------------------------------------------------------------- playing
-local lastArmy, lastPower = -1, ""
+local lastArmy, lastPower, lastLoot = -1, "", -1
 
-function Hud.showPlay(stage: number, elite: boolean, weapon: string)
-	ui.base.Visible = false
+function Hud.showPlay(run: any, elite: boolean, coinBoost: number)
+	ui.result.Visible = false
 	ui.play.Visible = true
-	ui.stageText.Text = `STAGE {Rules.format(stage)}` .. (if elite then "  ELITE" else "")
-	ui.stageText.TextColor3 = if elite then GOLD else WHITE
-	ui.boss.Visible = false
+	ui.stageText.Text = (if elite then "ELITE " else "") .. `STAGE {F(run.stage)}`
+	ui.stageText.TextColor3 = if elite then Ui.GOLD else Ui.WHITE
+	ui.boss.Visible, ui.hint.Visible, ui.alarm.Visible = false, false, false
 	ui.bossName.Text = if elite then "ELITE BRUTE" else "BRUTE"
 	ui.count.gui.Enabled = true
-	ui.hint.Visible = false
-	ui.weapon = Rules.WEAPONS[weapon].name
-	lastArmy, lastPower = -1, ""
+	ui.weapon, ui.coinBoost = Rules.WEAPONS[run.weapon].name, coinBoost
+	ui.powerEdge.Color = Ui.INK
+	ui.stage = run.stage
+	lastArmy, lastPower, lastLoot = -1, "", -1
 end
 
 function Hud.update(sim: any, position: Vector3)
 	ui.count.spot.Position = position
 	if sim.army ~= lastArmy then
 		if lastArmy >= 0 then
-			ui.count.pill.BackgroundColor3 = if sim.army > lastArmy then GREEN else RED
-			pop(ui.count.pill)
-			TweenService:Create(ui.count.pill, TweenInfo.new(0.45), { BackgroundColor3 = BLUE }):Play()
+			local more = sim.army > lastArmy
+			ui.count.pill.BackgroundColor3 = if more then Ui.GREEN else Ui.RED
+			Ui.pop(ui.count.pill, if more then 1.35 else 1.15)
+			TweenService:Create(ui.count.pill, TweenInfo.new(0.5), { BackgroundColor3 = Ui.BLUE }):Play()
+			if not more then
+				ui.hurt.BackgroundTransparency = 0.72
+				TweenService:Create(ui.hurt, TweenInfo.new(0.35), { BackgroundTransparency = 1 }):Play()
+			end
 		end
 		lastArmy = sim.army
-		ui.count.text.Text = Rules.format(sim.army)
+		ui.count.text.Text = F(sim.army)
 	end
-	ui.progress.Size = UDim2.fromScale(math.clamp(sim:progress(), 0.02, 1), 1)
-	local power = if sim.boost > 1.001 then `{ui.weapon}  <font color="#FFB43C">+{math.floor((sim.boost - 1) * 100 + 0.5)}% power</font>` else ui.weapon
+	ui.progress.Size = UDim2.fromScale(math.clamp(sim:progress(), 0.03, 1), 1)
+	local loot = math.floor(Rules.lootCoins(ui.stage, sim.loot) * ui.coinBoost + 0.5)
+	if loot ~= lastLoot then
+		lastLoot = loot
+		ui.loot.Text = "+" .. F(loot)
+	end
+	local power = if sim.boost > 1.001 then `{ui.weapon}\n<font color="#FFB43C">+{math.floor((sim.boost - 1) * 100 + 0.5)}% power this stage</font>` else `{ui.weapon}\n<font color="#BECCF0">No power crates yet</font>`
 	if power ~= lastPower then
 		if lastPower ~= "" then
-			pop(ui.power)
+			Ui.pop(ui.power)
+			ui.powerEdge.Color = Ui.ORANGE
 		end
 		lastPower = power
 		ui.power.Text = power
@@ -248,6 +195,7 @@ function Hud.update(sim: any, position: Vector3)
 	if boss then
 		ui.boss.Visible = true
 		ui.bossBar.Size = UDim2.fromScale(math.clamp(boss.hp / boss.max, 0, 1), 1)
+		ui.bossBar.BackgroundColor3 = if boss.state == "stun" then Ui.GOLD else Ui.PURPLE
 	end
 end
 
@@ -258,97 +206,115 @@ end
 function Hud.hint(text: string?)
 	if text and ui.hint.Text ~= text then
 		ui.hint.Text = text
-		pop(ui.hint)
+		Ui.pop(ui.hint)
 	end
 	ui.hint.Visible = text ~= nil
-	ui.hint.Position = UDim2.new(0.5, 0, 0, if ui.boss.Visible then 124 else 66)
+	ui.hint.Position = UDim2.new(0.5, 0, 0, (if ui.boss.Visible then 122 else 70) + (if ui.tall then 48 else 0))
 end
 
------------------------------------------------------------------ between stages
-local function setPrice(card: any, price: number, coins: number)
-	local can = coins >= price
-	card.price.Text = Rules.format(price)
-	card.price.BackgroundColor3 = if can then GREEN else rgb(84, 94, 126)
-	card.price.TextColor3 = if can then WHITE else SOFT
-end
-
-function Hud.refresh(p: any)
-	ui.coins.Text = `{Rules.format(p.coins)} coins`
-	ui.army.value.Text = `{Rules.format(Rules.armySize(p.army))} <font color="#7CF08E">→ {Rules.format(Rules.armySize(p.army + 1))}</font>`
-	setPrice(ui.army, Rules.armyPrice(p.army), p.coins)
-	ui.damage.value.Text = `Lv {Rules.format(p.damage + 1)} <font color="#7CF08E">+8%</font>`
-	setPrice(ui.damage, Rules.damagePrice(p.damage, p.stage), p.coins)
-	for name, w in Rules.WEAPONS do
-		local view = ui.weapons[name]
-		local owned, chosen = p.weapons[name], p.weapon == name
-		view.stroke.Enabled = chosen
-		view.button.BackgroundColor3 = if chosen then rgb(44, 82, 148) else CARD
-		if owned then
-			view.info.Text = if chosen then "Equipped" else w.blurb
-			view.info.TextColor3 = if chosen then WHITE else SOFT
-		else
-			view.info.Text = `Unlock: {Rules.format(w.price)} coins`
-			view.info.TextColor3 = if p.coins >= w.price then rgb(124, 240, 142) else SOFT
+-- One short shout in the middle of the screen.
+local alarm = 0
+function Hud.shout(text: string, color: Color3, seconds: number)
+	alarm += 1
+	local mine = alarm
+	ui.alarm.Text, ui.alarm.TextColor3, ui.alarm.Visible = text, color, true
+	Ui.pop(ui.alarm, 1.5)
+	task.delay(seconds, function()
+		if mine == alarm then
+			ui.alarm.Visible = false
 		end
-	end
-	ui.notice.Visible = not p.saving
-	ui.notice.Text = "Your save could not be loaded. Progress in this session will not be kept."
+	end)
 end
 
--- outcome: nil on arrival, otherwise the server's result.
-function Hud.showBase(p: any, outcome: any?)
+--------------------------------------------------------------------- afterwards
+-- Purchases right here use the same prices and server checks as the lobby shops.
+function Hud.refresh(p: any)
+	local function set(g: any, value: string, price: number?, note: string?)
+		g.value.Text = value
+		local can = price and p.coins >= price
+		g.fill.Size = UDim2.fromScale(if price then math.clamp(p.coins / price, 0.02, 1) else 1, 1)
+		g.fill.BackgroundColor3 = if can then Ui.GREEN else Ui.GOLD
+		g.icon.Visible = price ~= nil
+		g.face.Text = if price then "   " .. F(price) else note or ""
+		Ui.paint(g.button, if can then Ui.GREEN else Ui.GREY)
+	end
+	local function size(level: number): number
+		return Rules.startingArmy({ army = level, boosts = p.boosts })
+	end
+	set(ui.goals.army, `{F(size(p.army))} <font color="#7CF08E">→ {F(size(p.army + 1))}</font>`, if p.army < 400 then Rules.armyPrice(p.army) else nil, "MAX")
+	set(ui.goals.damage, `{F(Rules.damageShown(p.damage))} <font color="#7CF08E">→ {F(Rules.damageShown(p.damage + 1))}</font>`, Rules.damagePrice(p.damage, p.stage))
+	local gun = if not p.weapons.shotgun then "shotgun" elseif not p.weapons.machinegun then "machinegun" else nil
+	ui.gunName = gun
+	local g = ui.goals.gun
+	if gun then
+		local w = Rules.WEAPONS[gun]
+		g.name.Text = w.name:upper()
+		set(g, w.blurb, w.price)
+	else
+		g.name.Text = "WEAPONS"
+		set(g, "All owned", nil, "COMPLETE")
+	end
+end
+
+function Hud.showResult(p: any, outcome: any)
 	Hud.hideCount()
 	ui.play.Visible = false
-	ui.base.Visible = true
+	ui.result.Visible = true
 	Hud.refresh(p)
-	local elite = Rules.isElite(p.stage)
-	local suffix = Rules.format(p.stage) .. (if elite then " ELITE" else "")
-	if not outcome then
-		ui.head.Text, ui.head.TextColor3 = "SQUAD RUSH", WHITE
-		ui.headStroke.Color = rgb(24, 74, 170)
-		ui.sub.Text = if p.best > 0 then `Best stage cleared: {Rules.format(p.best)}` else "Grow your squad. Beat the Brute."
-		ui.start.Text = `START STAGE {suffix}`
-	elseif outcome.win then
-		ui.head.Text, ui.head.TextColor3 = "VICTORY!", GOLD
-		ui.headStroke.Color = rgb(120, 64, 8)
-		ui.sub.Text = `<font color="#FFCC40">+{Rules.format(outcome.coins)} coins</font>   {Rules.format(outcome.army)} soldiers survived`
-		ui.start.Text = `NEXT STAGE {suffix}`
-	else
-		ui.head.Text, ui.head.TextColor3 = "DEFEATED", rgb(255, 128, 120)
-		ui.headStroke.Color = rgb(96, 14, 22)
-		local percent = math.floor(outcome.progress * 100)
-		local afford = p.coins >= math.min(Rules.armyPrice(p.army), Rules.damagePrice(p.damage, p.stage))
-		ui.sub.Text = `Reached {percent}% of stage {Rules.format(outcome.stage)}` .. (if outcome.coins > 0 then `   <font color="#FFCC40">+{Rules.format(outcome.coins)} coins</font>` else "") .. (if afford then "\nUpgrade and try again!" else "")
-		ui.start.Text = `RETRY STAGE {suffix}`
+	local win = outcome.win
+	ui.head.Text = if win then "VICTORY!" else "DEFEATED"
+	ui.head.TextColor3 = if win then Ui.GOLD else Color3.fromRGB(255, 128, 120)
+	ui.record.Text = if win
+		then (if outcome.record then `<font color="#7CF08E">New best: stage {F(outcome.stage)}!</font>   ` else "") .. `{F(outcome.army)} soldiers made it`
+		else `You reached {math.floor(outcome.progress * 100)}% of stage {F(outcome.stage)}. ` .. (if p.damage < Rules.expectedDamageLevel(p.stage) then "More damage would help!" else "So close! Try another route.")
+	local lines = {
+		{ outcome.loot, "Enemies" }, { outcome.bonus, "Brute bonus" },
+		{ outcome.coins - outcome.loot - outcome.bonus, "Coin Magnet" }, { outcome.gems, "Gems" },
+	}
+	local shown = 0
+	for i, line in lines do
+		local view = ui.lines[i]
+		local on = i <= 1 or (i == 2 and win) or line[1] > 0
+		view.amount.Text, view.label.Text = "", if on then line[2] else ""
+		view.amount.TextColor3 = if i == 4 then Color3.fromRGB(232, 170, 255) else Ui.GOLD
+		if on then
+			local wait, target = 0.15 + shown * 0.28, line[1]
+			shown += 1
+			task.delay(wait, function()
+				for step = 1, 8 do -- count up
+					view.amount.Text = "+" .. F(math.floor(target * step / 8 + 0.5))
+					task.wait(0.03)
+				end
+				Ui.pop(view.amount, 1.35)
+				fire("tick", i)
+			end)
+		end
 	end
-	pop(ui.head)
-	ui.sheet.Position = UDim2.new(0.5, 0, 1, 300)
-	TweenService:Create(ui.sheet, TweenInfo.new(0.28, Enum.EasingStyle.Back), { Position = UDim2.new(0.5, 0, 1, -14) }):Play()
+	local elite = Rules.isElite(p.stage)
+	ui.nextFace.Text = (if win then "NEXT: " else "RETRY ") .. (if elite then "ELITE " else "") .. `STAGE {F(p.stage)}`
+	Ui.pop(ui.head, 1.5)
+	ui.sheet.Position = UDim2.new(0.5, 0, 1, 280)
+	TweenService:Create(ui.sheet, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Position = UDim2.new(0.5, 0, 1, -12) }):Play()
+end
+
+function Hud.hideAll()
+	ui.play.Visible, ui.result.Visible = false, false
+	Hud.hideCount()
 end
 
 function Hud.busy(value: boolean)
-	ui.start.BackgroundColor3 = if value then rgb(84, 94, 126) else GREEN
-	ui.start.Active = not value
+	Ui.paint(ui.next, if value then Ui.GREY else Ui.GREEN)
 end
 
 function Hud.bought(kind: string)
-	if ui[kind] then
-		pop(ui[kind].value)
-	end
-	pop(ui.coins)
+	local g = ui.goals[kind] or ui.goals.gun
+	Ui.pop(g.card, 1.1)
 end
 
 function Hud.denied(kind: string)
-	local card = if ui[kind] then ui[kind].price elseif ui.weapons[kind] then ui.weapons[kind].info else nil
-	if card then
-		local old = card.TextColor3
-		card.TextColor3 = RED
-		task.delay(0.25, function() card.TextColor3 = old end)
-	end
-end
-
-function Hud.muted(muted: boolean)
-	ui.mute.Text = if muted then "Sound off" else "Sound on"
+	local g = ui.goals[kind] or ui.goals.gun
+	Ui.paint(g.button, Ui.RED)
+	task.delay(0.25, function() Ui.paint(g.button, Ui.GREY) end)
 end
 
 return Hud

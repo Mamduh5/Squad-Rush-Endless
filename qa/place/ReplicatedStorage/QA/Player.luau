@@ -1,7 +1,9 @@
 -- Black-box player for a running playtest (Client). It sees only what is drawn and
 -- acts only through real mouse and button input, never through game modules.
 -- Usage (Client): require(game.ReplicatedStorage.QA.Player)(args)
--- args: { stages = 3, skill = 0.9, save = 4 (stop upgrading from that stage until every weapon is unlocked), device = "mouse"|"touch"|"keys" }. Progress: workspace attribute QAPlayer.
+-- args: { stages = 3, skill = 0.9, buy = true, still = false (never steer), lobby = 0 (return to the lobby after every nth stage),
+--   device = "mouse"|"touch"|"keys", press = { "Open_weapons", ... } (only press these buttons, one a second), walk = "weapons" (only walk to that pad) }
+-- Progress: workspace attribute QAPlayer.
 return function(args)
 local UIS = game:GetService("UserInputService")
 local virtual = UIS:CreateVirtualInput()
@@ -9,7 +11,7 @@ local device = args.device or "mouse" -- mouse, touch or keys
 local Run = game:GetService("RunService")
 local player = game.Players.LocalPlayer
 local gui = player.PlayerGui:WaitForChild("SquadRush")
-local play, base = gui:WaitForChild("Play"), gui:WaitForChild("Base")
+local play, resultUi, lobbyUi = gui:WaitForChild("Play"), gui:WaitForChild("Result"), gui:WaitForChild("Lobby")
 local camera = workspace.CurrentCamera
 local token = os.clock()
 workspace:SetAttribute("QAToken", token)
@@ -23,14 +25,21 @@ game:GetService("LogService").MessageOut:Connect(function(text, kind)
 		if problems <= 5 then note("PROBLEM " .. text) end
 	end
 end)
-local function find(root, text)
-	for _, d in root:GetDescendants() do
-		if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text:find(text) then return d end
+local function visible(o)
+	while o and o:IsA("GuiObject") do
+		if not o.Visible then return false end
+		o = o.Parent
+	end
+	return true
+end
+local function button(name)
+	for _, d in gui:GetDescendants() do
+		if d.Name == name and d:IsA("GuiButton") and visible(d) then return d end
 	end
 end
-local function click(o)
-	local b = o
-	while not b:IsA("GuiButton") do b = b.Parent end
+local function click(name)
+	local b = button(name)
+	if not b then note("PROBLEM no button " .. name) return false end
 	local p = b.AbsolutePosition + b.AbsoluteSize / 2
 	virtual.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	if device == "touch" then
@@ -45,6 +54,7 @@ local function click(o)
 		virtual:SendMouseButton(p, Enum.UserInputType.MouseButton1, false)
 	end
 	virtual.ScreenInsets = Enum.ScreenInsets.None
+	return true
 end
 local function number(text)
 	text = text:gsub("<[^>]->", ""):gsub(",", "")
@@ -52,9 +62,37 @@ local function number(text)
 	local m = ({ K = 1e3, M = 1e6, B = 1e9, T = 1e12, Q = 1e15 })[s] or 1
 	return n and tonumber(n) * m
 end
-local units, props = workspace:WaitForChild("Units"), workspace:WaitForChild("Props")
-local countGui
-for _, g in player.PlayerGui:GetChildren() do if g:IsA("BillboardGui") then countGui = g end end
+if args.press then
+	task.spawn(function()
+		for _, name in args.press do click(name) task.wait(args.pause or 1) end
+	end)
+	return "pressing"
+end
+if args.walk then
+	task.spawn(function()
+		local pad = workspace.Lobby.Live[args.walk].Ring.Position
+		local ended = os.clock() + 12
+		local down = {}
+		local function key(code, on)
+			if down[code] ~= on then down[code] = on virtual:SendKey(on, code) end
+		end
+		while os.clock() < ended do
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			local d = pad - root.Position
+			if Vector3.new(d.X, 0, d.Z).Magnitude < 2 or not lobbyUi.Visible then break end
+			local v = camera.CFrame:VectorToObjectSpace(d)
+			local u = Vector3.new(v.X, 0, v.Z + v.Y * 0).Unit
+			key(Enum.KeyCode.D, u.X > 0.35) key(Enum.KeyCode.A, u.X < -0.35)
+			key(Enum.KeyCode.S, u.Z > 0.35) key(Enum.KeyCode.W, u.Z < -0.35)
+			task.wait()
+		end
+		for code in down do key(code, false) end
+		note("walked to " .. args.walk)
+	end)
+	return "walking"
+end
+local units, props, effects = workspace:WaitForChild("Units"), workspace:WaitForChild("Props"), workspace:WaitForChild("Effects")
+local countGui = player.PlayerGui:WaitForChild("Count")
 local countText = countGui:FindFirstChildWhichIsA("TextLabel", true)
 
 local held, finger = 0, nil
@@ -107,6 +145,27 @@ local function decide(state)
 	local squad = countGui.Adornee.Position
 	local z, x = squad.Z, squad.X
 	local goal, near = x, 80
+	-- A painted danger zone comes before everything else.
+	local zones = {}
+	for _, d in effects:GetChildren() do
+		if d.Name == "Danger" and d.Position.Y > 0 then table.insert(zones, d) end
+	end
+	if #zones == 0 then
+		state.dodge = nil
+	else
+		if state.dodge == nil then state.dodge = math.random() < (args.skill or 0.9) state.seen = os.clock() end
+		if state.dodge and os.clock() - state.seen > 0.25 then
+			local best, far = x, math.huge
+			for try = -7, 7, 0.5 do
+				local clear = true
+				for _, d in zones do
+					if math.abs(try - d.Position.X) < d.Size.X / 2 + 2.4 then clear = false end
+				end
+				if clear and math.abs(try - x) < far then best, far = try, math.abs(try - x) end
+			end
+			return best
+		end
+	end
 	for _, u in units:GetChildren() do
 		if (u.Name == "EnemyBody" or u.Name == "BossBody") and u.Position.Y > 0.5 and u.Position.Y < 9 then
 			local d = z - u.Position.Z
@@ -157,37 +216,35 @@ local function decide(state)
 	return goal
 end
 
+local function stageOf(name)
+	return number(button(name).Face.Text:gsub("[%a:\n]", ""):gsub('<[^>]->', ""))
+end
+local function shop()
+	-- After a stage: buy the cheapest affordable thing on the result sheet.
+	for _ = 1, 12 do
+		local coins = number(gui.Wallet.Coins:FindFirstChildWhichIsA("TextLabel").Text) or 0
+		local best, cost = nil, coins + 1
+		for _, kind in { "Quick_gun", "Quick_damage", "Quick_army" } do
+			local price = number(button(kind).Face.Text)
+			if price and price < cost then best, cost = kind, price end
+			if kind == "Quick_gun" and best then break end
+		end
+		if not best then break end
+		click(best)
+		task.wait(0.5)
+	end
+end
+
 task.spawn(function()
 	for i = 1, args.stages or 3 do
-		if args.buy ~= false then
-			local want = find(base, "Unlock: ")
-			local at = number(find(base, "STAGE").Text:gsub("%a", ""))
-			for _ = 1, if args.save and want and at >= args.save then 0 else 12 do
-				local coins = number(find(base, "coins$").Text) or 0
-				local best, cost = nil, coins + 1
-				for _, title in { "Starting squad", "^Damage$" } do
-					local card = find(base, title).Parent
-					local price
-					for _, t in card:GetChildren() do if t:IsA("TextLabel") and t.BackgroundTransparency == 0 then price = number(t.Text) end end
-					if price < cost then best, cost = card, price end
-				end
-				if not best then break end
-				click(best)
-				task.wait(0.45)
-			end
-			local unlock, least = nil, math.huge
-			for _, d in base:GetDescendants() do
-				local price = d:IsA("TextLabel") and d.Text:match("Unlock: (.+)")
-				if price and number(price) < least then unlock, least = d, number(price) end
-			end
-			if unlock and number(find(base, "coins$").Text) >= least then click(unlock) task.wait(0.5) end
-		end
-		local start = find(base, "STAGE")
-		local label, t0 = start.Text, os.clock()
-		click(start)
+		local from = if lobbyUi.Visible then "Battle" else "Next"
+		if from == "Next" and args.buy ~= false then shop() end
+		local label = button(from).Face.Text:gsub("<[^>]->", ""):gsub("\n", " ")
+		click(from)
 		local waited = os.clock()
 		while not play.Visible and os.clock() - waited < 8 do task.wait() end
-		if not play.Visible then note("start button did not respond: " .. label) return end
+		if not play.Visible then note("PROBLEM start button did not respond: " .. label) return end
+		local t0 = os.clock()
 		local state, next, peak, frames, worst, hitches = {}, 0, 0, 0, 0, {}
 		workspace:SetAttribute("QAStage", label)
 		while play.Visible and workspace:GetAttribute("QAToken") == token do
@@ -195,22 +252,24 @@ task.spawn(function()
 			frames += 1
 			worst = math.max(worst, dt)
 			if os.clock() - t0 > 200 then note("PROBLEM stage never ended: " .. label) return end
-			if dt > 0.15 then table.insert(hitches, string.format("%.1fs:%dms", os.clock() - t0, dt * 1000)) end
+			if dt > 0.1 then table.insert(hitches, string.format("%.1fs:%dms", os.clock() - t0, dt * 1000)) end
 			peak = math.max(peak, number(countText.Text) or 0)
-			if os.clock() > next and countGui.Enabled then
-				next = os.clock() + 0.12
+			if not args.still and os.clock() > next and countGui.Enabled then
+				next = os.clock() + 0.1
 				steerTo(decide(state))
 			end
 		end
 		if workspace:GetAttribute("QAToken") ~= token then return end
 		letGo()
-		task.wait(0.2)
 		local seconds = os.clock() - t0
-		local head = find(base, "VICTORY") or find(base, "DEFEATED") or find(base, "SQUAD")
-		local sub
-		for _, d in base:GetChildren() do if d:IsA("TextLabel") and d.RichText then sub = d.Text:gsub("<[^>]->", "") end end
-		note(string.format("%s | %s | %s | %.0fs peak %d | %.0f fps worst %.0fms | %d parts %.0f MB %s", label, head.Text, (sub or ""):gsub("\n", " "), seconds, peak, frames / seconds, worst * 1000, #workspace:GetDescendants(), game:GetService("Stats"):GetTotalMemoryUsageMb(), table.concat(hitches, " ")))
+		task.wait(1.6)
+		note(string.format("%s | %s | %s | %.0fs peak %d | %.0f fps worst %.0fms | %d parts %.0f MB %s", label, resultUi.Head.Text, resultUi.Sub.Text:gsub("<[^>]->", ""), seconds, peak, frames / seconds, worst * 1000, #workspace:GetDescendants(), game:GetService("Stats"):GetTotalMemoryUsageMb(), table.concat(hitches, " ")))
 		task.wait(args.pause or 0.6)
+		if args.lobby and args.lobby > 0 and i % args.lobby == 0 then
+			click("Home")
+			task.wait(2)
+			if not lobbyUi.Visible then note("PROBLEM did not return to the lobby") return end
+		end
 	end
 	note(`done, {problems} problems`)
 end)

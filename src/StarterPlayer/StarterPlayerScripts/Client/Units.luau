@@ -1,5 +1,5 @@
 --!strict
--- Draws the squad and the enemies with pooled, procedurally animated models.
+-- Draws squads and enemies with pooled, procedurally animated models.
 -- The logical army can be any size; at most Rules.MAX_VISIBLE soldiers are drawn.
 local Rules = require(game.ReplicatedStorage.Shared.Rules)
 
@@ -19,10 +19,15 @@ local KINDS: { [string]: any } = {
 	shotgun = { "SoldierShotgun", "SoldierLegL", "SoldierLegR" },
 	machinegun = { "SoldierMachineGun", "SoldierLegL", "SoldierLegR" },
 	enemy = { "EnemyBody", "EnemyLegL", "EnemyLegR", "EnemyArmL", "EnemyArmR" },
-	boss = { "BossBody", "EnemyLegL", "EnemyLegR", "EnemyArmL", "EnemyArmR" },
+	boss = { "BossBody", "BossLegL", "BossLegR", "BossArmL", "BossArmR" },
 }
 local ROLES = { "body", "legL", "legR", "armL", "armR" }
-local PIVOTS = { legL = V(-0.28, 1.16, 0), legR = V(0.28, 1.16, 0), armL = V(-0.7, 1.98, 0), armR = V(0.7, 1.98, 0) }
+local SOLDIER = { legL = V(-0.29, 1.1, 0), legR = V(0.29, 1.1, 0) }
+local PIVOTS: { [string]: any } = {
+	rifle = SOLDIER, shotgun = SOLDIER, machinegun = SOLDIER,
+	enemy = { legL = V(-0.3, 1.1, 0), legR = V(0.3, 1.1, 0), armL = V(-0.82, 1.98, 0.1), armR = V(0.82, 1.98, 0.1) },
+	boss = { legL = V(-0.44, 1.14, 0), legR = V(0.44, 1.14, 0), armL = V(-1.14, 2.14, 0), armR = V(1.14, 2.14, 0) },
+}
 Units.SCALE = { enemy = 1.06, boss = 3.1 }
 
 local pools: { [string]: { any } } = {}
@@ -36,7 +41,7 @@ local function newRig(kind: string): any
 		local p = Assets[name]:Clone()
 		local rest: CFrame = p:GetAttribute("Rest")
 		local role = ROLES[i]
-		local pivot = (PIVOTS[role] or Vector3.zero) * scale
+		local pivot = (PIVOTS[kind][role] or Vector3.zero) * scale
 		p.Size *= scale
 		p.CastShadow = kind == "boss"
 		p.CFrame = HIDDEN
@@ -96,9 +101,10 @@ function Units.give(rig: any)
 	table.insert(pool, rig)
 end
 
--- swing: leg angle, bob: body height, tilt: extra body rotation, reach: arm sway
-local function pose(rig: any, root: CFrame, swing: number, bob: number, tilt: CFrame, reach: number)
+-- swing: leg angle, bob: body height, tilt: extra body rotation, reach: arm sway, lift: both arms up
+local function pose(rig: any, root: CFrame, swing: number, bob: number, tilt: CFrame, reach: number, lift: number?)
 	local n = #parts
+	local up = lift or 0
 	for i, piece in rig.pieces do
 		local role = piece.role
 		local cf
@@ -112,9 +118,9 @@ local function pose(rig: any, root: CFrame, swing: number, bob: number, tilt: CF
 			local at = root.Position
 			cf = if at.Y < -1.2 then HIDDEN else C(at.X, piece.lift, at.Z) * UPRIGHT
 		elseif role == "armL" then
-			cf = root * C(0, bob, 0) * tilt * piece.pivot * A(reach, 0, 0) * piece.rest
+			cf = root * C(0, bob, 0) * tilt * piece.pivot * A(up + reach, 0, 0) * piece.rest
 		else
-			cf = root * C(0, bob, 0) * tilt * piece.pivot * A(-reach, 0, 0) * piece.rest
+			cf = root * C(0, bob, 0) * tilt * piece.pivot * A(up - reach, 0, 0) * piece.rest
 		end
 		parts[n + i] = piece.part
 		frames[n + i] = cf
@@ -148,7 +154,7 @@ Units.squad = squad
 
 local function slot(i: number): (number, number)
 	-- A sunflower spiral packs any count evenly, and joining or leaving moves nobody else.
-	local r = 0.69 * math.sqrt(i - 0.5)
+	local r = 0.72 * math.sqrt(i - 0.5)
 	local a = i * 2.399963
 	return r * math.cos(a), r * math.sin(a)
 end
@@ -261,6 +267,55 @@ function Units.drawSquad(root: CFrame, dt: number, lean: number, mode: string, c
 	end
 end
 
+---------------------------------------------------------------- lobby squads
+-- A few soldiers trailing an avatar. They walk in world space, so turning looks natural.
+function Units.newParty(): any
+	return { list = {}, weapon = "rifle" }
+end
+
+function Units.setParty(party: any, name: string, count: number, at: Vector3)
+	if party.weapon ~= name or count == 0 then
+		for _, s in party.list do
+			Units.give(s.rig)
+		end
+		table.clear(party.list)
+		party.weapon = name
+	end
+	while #party.list > count do
+		Units.give(table.remove(party.list).rig)
+	end
+	while #party.list < count do
+		table.insert(party.list, { rig = Units.take(name), at = at, face = 0, phase = math.random() * 6.28 })
+	end
+end
+
+function Units.drawParty(party: any, leader: CFrame, floor: number, dt: number, clock: number)
+	local look = leader.LookVector * V(1, 0, 1)
+	look = if look.Magnitude > 0.1 then look.Unit else V(0, 0, -1)
+	local right = V(-look.Z, 0, look.X)
+	local home = leader.Position * V(1, 0, 1)
+	for i, s in party.list do
+		-- Two files with a gap, so the camera behind the avatar still sees past them.
+		local row, side = math.floor((i - 1) / 2), if i % 2 == 0 then 1 else -1
+		local goal = home - look * (row * 2.3 - 0.6) + right * side * (4.2 + row * 0.5)
+		local gap = goal - s.at
+		local distance = gap.Magnitude
+		if distance > 40 then
+			s.at, distance = goal, 0
+		end
+		local step = math.min(distance, math.max(4, distance * 5) * dt)
+		local moving = distance > 0.7
+		if moving then
+			s.at += gap.Unit * step
+		end
+		local want = if moving then math.atan2(-gap.X, -gap.Z) else math.atan2(-look.X, -look.Z)
+		s.face += math.atan2(math.sin(want - s.face), math.cos(want - s.face)) * (1 - math.exp(-9 * dt))
+		local t = clock * 12 + s.phase
+		local root = C(s.at.X, floor, s.at.Z) * A(0, s.face, 0)
+		pose(s.rig, root, if moving then math.sin(t) * 0.7 else 0, if moving then math.abs(math.cos(t)) * 0.13 else math.sin(clock * 2.4 + s.phase) * 0.03, C(), 0)
+	end
+end
+
 ---------------------------------------------------------------------- enemies
 local enemies: { [number]: any } = {}
 Units.enemies = enemies
@@ -280,17 +335,34 @@ function Units.drawEnemies(list: { any }, alpha: number, dt: number, clock: numb
 		local running = e.z - squadZ < Rules.AGGRO
 		view.push = math.max(0, view.push - dt * 6)
 		local rate = if e.boss then 5 else 11
+		if e.boss and e.state ~= "walk" then
+			running = false
+		end
 		local t = clock * (if running then rate else 2.5) + view.phase
 		local amount = if running then 0.8 else 0.08
-		local strike = 0
-		if e.boss and e.attack > 0 then
-			strike = -math.sin(math.min(1, e.attack / 0.55) * math.pi) * 1.5
-			amount = 0
+		local lift, lean, roll = 0, 0, math.sin(t) * 0.09
+		if e.boss then
+			-- Fists go up for the whole warning and come down with the slam.
+			if e.state == "warn" then
+				local k = math.min(1, e.clock / (e.tell * 0.55))
+				lift = 2.5 * (1 - (1 - k) ^ 2)
+				lean = 0.24 * k
+				roll = math.sin(clock * 46) * 0.02 * k
+			elseif e.state == "rest" or e.state == "stun" then
+				local k = math.min(1, e.clock / 0.09)
+				local back = math.clamp((e.clock - 0.45) / 0.4, 0, 1)
+				lift = 2.5 + (0.55 - 2.5) * k - 0.55 * back
+				lean = (0.24 - 0.62 * k) * (1 - back)
+				if e.state == "stun" then
+					lean -= 0.22 * back
+					roll = math.sin(clock * 7) * 0.13 * back
+				end
+			end
 		end
 		cool(view.rig, dt)
 		local rise = math.min(1, view.age * 3)
-		local root = C(x, (rise - 1) * 3 * view.rig.scale, -z - view.push * (if e.boss then 0.25 else 0.5)) * A(0, math.pi + math.sin(t * 0.5) * 0.08, 0)
-		pose(view.rig, root, math.sin(t) * amount, math.abs(math.cos(t)) * 0.16 * view.rig.scale * amount, A(view.push * 0.28, 0, math.sin(t) * 0.09), math.sin(t) * 0.22 + strike)
+		local root = C(x, (rise - 1) * 3 * view.rig.scale, -z - view.push * (if e.boss then 0.2 else 0.5)) * A(0, math.pi + math.sin(t * 0.5) * 0.08, 0)
+		pose(view.rig, root, math.sin(t) * amount, math.abs(math.cos(t)) * 0.16 * view.rig.scale * amount, A(view.push * (if e.boss then 0.05 else 0.28) + lean, 0, roll), math.sin(t) * 0.22 * amount, lift)
 	end
 	for id, view in enemies do
 		if view.seen ~= clock then
