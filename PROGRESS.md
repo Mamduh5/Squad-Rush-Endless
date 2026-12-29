@@ -5,7 +5,7 @@
 **V0.3, "Toy Army", is published privately as place version 65.** Checked in Roblox's record on 2026-12-30: version 65 is the published one and the experience is still PRIVATE. Branch `v0.3`, tag `v0.3-rc`, models in `models/v0.3-models.rbxm`. The owner approved the art style on 2026-12-29 and asked for the rest to be built without further art questions.
 
 - Place `112856657506415`, universe `10796733910`. Restoring: `AGENTS.md`, "Recovery".
-- **V0.3 has not been played on a physical phone, nor by any person.** The owner played V0.1 and V0.2 on a phone on 2026-12-29; V0.2 worked but did not motivate them to continue. That is what V0.3 answers.
+- **The owner played the published V0.3 on a phone on 2026-12-30: it worked, and they want more.** They gave no details per item (sounds, difficulty, smoothness). V0.1 and V0.2 were played on a phone on 2026-12-29; V0.2 worked but did not motivate them to continue.
 
 ## What V0.3 changed
 
@@ -46,7 +46,7 @@ Stage wins with everything at the expected level (stages 1 to 43, good and avera
 
 ## Known limitations
 
-- Nobody has listened to the new sounds in play; they were chosen by description and length from Roblox's licensed library.
+- The owner has not commented on the new sounds; they were chosen by description and length from Roblox's licensed library.
 - From about stage 13 the Rifle alone falls behind. That is meant as the push towards the armory, but it may feel hard to someone who saves for something expensive.
 - After stage 41 every weapon is owned; what remains is damage, army, gems and rank.
 - One battlefield look with changing colours. The lobby is quiet with one player.
@@ -72,4 +72,4 @@ Stage wins with everything at the expected level (stages 1 to 43, good and avera
 
 ## Next
 
-Owner: play the published V0.3 on the phone. Later: gem products and prices, a session with a second person.
+Owner: choose the next improvement; nothing is assigned yet. Later: gem products and prices, a session with a second person.
