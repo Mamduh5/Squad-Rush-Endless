@@ -57,7 +57,8 @@ An independent review (visual, gameplay, purchases, then a second reviewer tryin
 - Models are written as code and stored as our own meshes. No third-party models or scripts; sounds are from Roblox's licensed library (ProSoundEffects only).
 - The tank's strength follows the stage, never the army.
 - No power cards (owner, 2026-12-30).
+- Pack prices: 49, 129 and 299 Robux, for coins and for gems (owner, 2026-12-30).
 
 ## Next
 
-Only owner steps, in the order of `store/RELEASE.md`: try V0.5 privately, confirm prices and create the products, buy the smallest pack once, fill in the store page and questionnaire, release.
+Only owner steps, in the order of `store/RELEASE.md`: try V0.5 privately, create the six products and send their ids, buy the smallest pack once, fill in the store page and questionnaire, release.

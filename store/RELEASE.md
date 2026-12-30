@@ -8,9 +8,9 @@ Studio, File, Publish to Roblox. The game stays private. Play it on your phone: 
 
 ## 2. Create the six products
 
-Creator Hub, your game, Monetization, Developer Products, Create developer product. The prices are proposals; you decide.
+Creator Hub, your game, Monetization, Developer Products, Create developer product. You confirmed these prices on 2026-12-30.
 
-| Key | Name | Contents | Proposed price | Icon | Description |
+| Key | Name | Contents | Price | Icon | Description |
 |---|---|---|---|---|---|
 | `coins1` | Coin Stack | 1,000 coins | 49 Robux | `product-coins1.png` | 1,000 coins for weapons, the support tank and your army. |
 | `coins2` | Coin Sack | 3,500 coins | 129 Robux | `product-coins2.png` | 3,500 coins for weapons, the support tank and your army. |
