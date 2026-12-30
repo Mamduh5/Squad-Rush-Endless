@@ -60,8 +60,9 @@ An independent review (visual, gameplay, purchases, then a second reviewer tryin
 - Models are written as code and stored as our own meshes. No third-party models or scripts; sounds are from Roblox's licensed library (ProSoundEffects only).
 - The tank's strength follows the stage, never the army.
 - No power cards (owner, 2026-12-30).
+- The store page shows one thumbnail, the Automaton; the other two stay in `store/` (owner, 2026-12-30).
 - Pack prices: 49, 129 and 299 Robux, for coins and for gems (owner, 2026-12-30). Roblox's Managed Pricing is on: it lowers them by region, down to 30%, and may test other prices once there are enough sales.
 
 ## Next
 
-No development is assigned. For the owner: add thumbnails 2 and 3 (the public page has only the first), play once with a second person, watch the first real sale, and follow `store/RELEASE.md`, step 7, for younger players.
+No development is assigned. For the owner: play once with a second person, watch the first real sale, and follow `store/RELEASE.md`, step 7, for younger players.
