@@ -2,7 +2,7 @@
 
 ## Status
 
-**V0.5, the public release candidate, is finished in the place (saved as version 96) and not published.** Tag `v0.5-rc2`, branch `v0.5`, models in `models/v0.5-models.rbxm`. The published version is still V0.4 (version 80), and the experience is PRIVATE (checked on 2026-12-30).
+**V0.5, the public release candidate, is published privately as place version 96.** Checked on 2026-12-30: Roblox marks version 96 as published and the experience is PRIVATE. Tag `v0.5-rc2`, branch `v0.5`, models in `models/v0.5-models.rbxm`. The owner's phone test is pending.
 
 - Place `112856657506415`, universe `10796733910`. Restoring: `AGENTS.md`, "Recovery".
 - The owner played V0.4 on a phone on 2026-12-30, wanted to continue, and decided to finish the game with V0.5: two bosses, a Robux shop, separate upgrade places, release preparation. No further version is planned.
@@ -49,7 +49,7 @@ An independent review (visual, gameplay, purchases, then a second reviewer tryin
 
 ## Checkpoints
 
-`v0.1`; `v0.2` published as version 44; `v0.3-rc` as 65; `v0.4-rc` as 80; `v0.5-rc` saved as version 94, `v0.5-rc2` (products on sale) as 96. Models of every version are in `models/`.
+`v0.1`; `v0.2` published as version 44; `v0.3-rc` as 65; `v0.4-rc` as 80; `v0.5-rc` saved as version 94, `v0.5-rc2` (products on sale) published as 96. Models of every version are in `models/`.
 
 ## Decisions
 
@@ -63,4 +63,4 @@ An independent review (visual, gameplay, purchases, then a second reviewer tryin
 
 ## Next
 
-Only owner steps, in the order of `store/RELEASE.md`: try V0.5 privately, fill in the store page and questionnaire, release.
+Only owner steps, in the order of `store/RELEASE.md`: play V0.5 on a phone, fill in the store page and questionnaire, release.
