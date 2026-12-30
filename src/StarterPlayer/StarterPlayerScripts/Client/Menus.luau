@@ -697,6 +697,9 @@ function Menus.refresh(p: any)
 	ui.tabs.coins.have.Text, ui.tabs.gems.have.Text = "You have " .. F(p.coins), "You have " .. F(p.gems)
 	local elite = math.ceil(p.stage / 5) * 5
 	ui.free.Text = `Free gems: beat elite stage {F(elite)} for the first time and get {Rules.gemReward(elite)} gems.`
+	if p.saving and os.clock() - Menus.granted < 5.5 then
+		return -- "Your purchase has arrived" stays readable
+	end
 	Menus.notice(if p.saving then nil else "Your save could not be loaded. Progress in this session will not be kept.")
 end
 

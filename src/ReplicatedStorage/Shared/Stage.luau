@@ -600,7 +600,7 @@ function Stage.generate(stage: number, relief: number): any
 
 	local elite = Rules.isElite(stage)
 	local boss: any = {
-		id = 100000, x = 0, boss = true, radius = 3.1, kind = Stage.boss(stage),
+		id = 100000, x = 0, boss = true, radius = Rules.BOSSES[Stage.boss(stage)].radius or 3.1, kind = Stage.boss(stage),
 		role = "boss", hp = (if elite then 19 else 17) * math.clamp(c.difficulty, 0.8, 1.2) * unit(c), -- long enough to attack
 		-- One slam costs about a quarter of the squad.
 		bite = math.max(1, math.floor(c.expected * (0.14 + 0.12 * c.difficulty) + 0.5)),
@@ -642,6 +642,8 @@ function Stage.generate(stage: number, relief: number): any
 	local arena = if stage < 3 then arenas[#arenas] else arenas[(stage + math.floor(stage / 5)) % #arenas + 1]
 	if boss.kind ~= "brute" and stage == Rules.BOSSES[boss.kind].from then
 		arena = "open" -- the first meeting is only about him
+	elseif boss.kind == "destroyer" and (arena == "supply" or arena == "fort") then
+		arena = if stage % 2 == 0 then "open" else "guards" -- he is as wide as the road: blocks and crates would stand inside him
 	end
 	local calm = c.expected
 	if arena == "supply" then

@@ -82,12 +82,12 @@ Rules.BOSSES = {
 	brute = { name = "Brute", title = "BRUTE", from = 1, hp = 1, exposed = Rules.BOSS.exposed },
 	-- An artillery tank. Its shells come down where the squad stands, so the squad must keep moving.
 	destroyer = {
-		name = "Destroyer", title = "THE DESTROYER", from = 9, hp = 1, exposed = 1.6,
-		round = 1, open = 1.7, clean = 2.4, pause = 0.7, drift = 7, post = 5, tell = 1.2, quick = 0.85,
+		name = "Destroyer", title = "THE DESTROYER", from = 9, hp = 1.25, exposed = 1.6,
+		round = 1, open = 1.7, clean = 2.4, pause = 0.7, drift = 14.5, post = 5, tell = 1.2, quick = 0.85, radius = 6.5,
 	},
 	-- A giant wind-up robot. He works through a fixed programme until his spring has run down.
 	automaton = {
-		name = "Automaton", title = "THE AUTOMATON", from = 14, hp = 1, exposed = 1.8,
+		name = "Automaton", title = "THE AUTOMATON", from = 14, hp = 1.2, exposed = 1.8,
 		round = 2, open = 2.6, clean = 3.2, pause = 0.6, drift = 3, post = 0, tell = 1.2, quick = 0.9,
 	},
 } :: { [string]: any }
@@ -109,7 +109,7 @@ Rules.PROGRAMMES = {
 		{ from = 18, moves = { "creep", "hunt", "bracket" }, tip = "Follow the craters: a place is safe once it was hit!" },
 	},
 	automaton = {
-		{ from = 14, moves = { "cog", "beat" }, tip = "Survive his programme, then shoot while he is wound down!" },
+		{ from = 14, moves = { "cog", "beat" }, tip = "Leave the red lanes, then shoot when he stops!" },
 		{ from = 17, moves = { "beat", "cog", "cog", "beat" }, tip = "The lanes light up in turn. Move with the beat!" },
 		{ from = 20, moves = { "cogs", "beat", "beats", "cog" }, tip = "The cogwheel comes back. Cross behind it!" },
 	},

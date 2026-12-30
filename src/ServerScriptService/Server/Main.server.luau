@@ -70,7 +70,11 @@ end
 ----------------------------------------------------------------------- sessions
 local function keep(player: Player, session: any)
 	local entry = session.entry
+	local savable = entry.savable
 	local saved = profiles:save(entry)
+	if savable and not entry.savable and sessions[player] == session then
+		update:FireClient(player, session:view()) -- another server saved since: say so at once
+	end
 	-- Only progress that is safely saved may appear on the leaderboard.
 	if saved and entry.savable and not entry.dirty and sessions[player] == session then
 		board:submit(player.UserId, entry.profile.best)
@@ -88,6 +92,12 @@ local function join(player: Player)
 		spawned(player, character)
 	end)
 
+	-- After a quick rejoin the last session may still be saving here. Loading before it is
+	-- done would read old progress and could not be saved later.
+	local deadline = os.clock() + 20
+	while profiles.entries["User_" .. player.UserId] and os.clock() < deadline do
+		task.wait(0.1)
+	end
 	local entry = profiles:load(player.UserId)
 	if player.Parent ~= Players then
 		profiles.entries[entry.key] = nil
@@ -161,7 +171,17 @@ request.OnServerInvoke = function(player, action, argument)
 		end
 	elseif action == "buy" then
 		ok = session.run == nil and session:buy(argument)
-		if ok and argument ~= "army" and argument ~= "damage" then
+		if ok and (argument == "army" or argument == "damage") then
+			if not session.soon then -- several levels in a row are one save
+				session.soon = true
+				task.delay(3, function()
+					session.soon = false
+					if sessions[player] == session then
+						keep(player, session)
+					end
+				end)
+			end
+		elseif ok then
 			task.spawn(keep, player, session) -- a weapon or the tank was saved up for: keep it at once
 		end
 	elseif action == "boost" then
@@ -194,7 +214,12 @@ steer.OnServerEvent:Connect(function(player, id, steering)
 end)
 
 MarketplaceService.ProcessReceipt = Purchases.handler(profiles, function(userId)
+	-- Roblox repeats an open receipt when the player joins, while the profile is still loading.
 	local player = Players:GetPlayerByUserId(userId)
+	local deadline = os.clock() + 40
+	while player and player.Parent == Players and not sessions[player] and os.clock() < deadline do
+		task.wait(0.1)
+	end
 	local session = player and sessions[player]
 	return session and session.entry
 end, function(entry, product)

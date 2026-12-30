@@ -141,10 +141,7 @@ end
 -- A newer revision in the store means another server saved since we loaded. Then this
 -- copy is stale: stop saving instead of overwriting.
 function Profiles.save(self: any, entry: any, wait: number?): boolean
-	if not entry.savable or not entry.dirty then
-		return entry.savable
-	end
-	while entry.busy do
+	while entry.busy do -- first of all: a running save may still fail
 		task.wait()
 	end
 	if not entry.dirty or not entry.savable then

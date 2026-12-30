@@ -163,6 +163,25 @@ local function leaderZ(): number
 	return Rules.lead(n, false) + (Rules.lead(n, true) - Rules.lead(n, false)) * Units.escort
 end
 
+-- MOVE! only when the place that is hit next covers the squad. A later place may be painted over
+-- the only safe one, and leaving that too early is what gets a squad hit.
+local told: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local function alarm()
+	local zones = sim.bossEntity.zones or {}
+	local soonest = math.huge
+	for _, z in zones do
+		if not z.done then
+			soonest = math.min(soonest, z.land)
+		end
+	end
+	for _, z in zones do
+		if not z.done and not told[z] and z.land < soonest + 0.2 and math.abs(sim.x - z.x) < z.half + sim:halfWidth() * 0.45 then
+			told[z] = true
+			Hud.shout("MOVE!", rgb(255, 92, 80), 0.5)
+		end
+	end
+end
+
 local function handle(e: any, root: CFrame)
 	local kind = e.kind
 	if kind == "shoot" then
@@ -346,18 +365,19 @@ local function handle(e: any, root: CFrame)
 		else
 			Audio.play("warn", 0.1)
 		end
-		if math.abs(sim.x - e.x) < e.half + sim:halfWidth() * 0.45 then
-			Hud.shout("MOVE!", rgb(255, 92, 80), 0.5)
-		end
+		alarm()
 	elseif kind == "bossLand" then
 		Effects.land(e, sim.z, leaderZ())
 		Effects.bump(if e.wheel then 0.6 else 1.1)
 		Audio.play(if e.wheel then "wall" elseif e.lane then "mallet" else "shellHit", 0.05)
 		if e.caught then
 			Hud.shout("HIT!", rgb(255, 92, 80), 0.7)
+		else
+			alarm()
 		end
 	elseif kind == "bossRolled" then
 		Audio.play("clang")
+		alarm()
 	elseif kind == "bossOpen" then
 		local words = if e.boss == "destroyer" then "Reloading: hit the open engine" else "He is wound down: extra damage"
 		Hud.shout((if e.clean then "DODGED!" else "NOW!") .. `\n<font size="21" color="#FFFFFF">{words}</font>`, rgb(255, 214, 70), 1.3)
@@ -852,7 +872,7 @@ local function frame(dt: number)
 end
 
 ------------------------------------------------------------------------- start
-local gui = Ui.make("ScreenGui", { Name = "SquadRush", ResetOnSpawn = false, IgnoreGuiInset = true, ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player:WaitForChild("PlayerGui"))
+local gui = Ui.make("ScreenGui", { Name = "SquadRush", ResetOnSpawn = false, IgnoreGuiInset = true, ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets, ClipToDeviceSafeArea = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, player:WaitForChild("PlayerGui"))
 local scale = Ui.make("UIScale", {}, gui)
 for _, item in { Enum.CoreGuiType.Backpack, Enum.CoreGuiType.Health, Enum.CoreGuiType.EmotesMenu } do
 	pcall(function()

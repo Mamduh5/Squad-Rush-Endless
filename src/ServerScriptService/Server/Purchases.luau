@@ -19,7 +19,8 @@ function Purchases.find(productId: any, products: any?): any
 	return nil
 end
 
--- entryOf(userId) returns a loaded profile entry or nil. products is replaced by tests.
+-- entryOf(userId) returns a loaded profile entry or nil, and may wait for it. onGrant is told once
+-- per receipt, after the save. products is replaced by tests.
 function Purchases.handler(profiles: any, entryOf: (number) -> any, onGrant: ((any, any) -> ())?, products: any?)
 	return function(receipt: any): Enum.ProductPurchaseDecision
 		local product = Purchases.find(receipt.ProductId, products)
@@ -36,13 +37,18 @@ function Purchases.handler(profiles: any, entryOf: (number) -> any, onGrant: ((a
 			end
 			p[product.currency] = math.min(2 ^ 53, p[product.currency] + product.amount)
 			entry.dirty = true
-			if onGrant then
-				onGrant(entry, product)
-			end
+			entry.untold = entry.untold or {}
+			entry.untold[id] = true
 		end
 		-- If this save fails the purchase stays usable here, and the repeated receipt is
 		-- recognised by its id. If the server dies instead, neither was saved.
 		if profiles:save(entry) and not entry.dirty then
+			if entry.untold and entry.untold[id] then
+				entry.untold[id] = nil
+				if onGrant then
+					onGrant(entry, product)
+				end
+			end
 			return GRANTED
 		end
 		return LATER

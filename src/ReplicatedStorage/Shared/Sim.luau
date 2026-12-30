@@ -394,7 +394,7 @@ local function compose(self: any, move: string, tell: number): { any }
 	if move == "shell" or move == "hunt" or move == "chase" then
 		for i = 1, spec.count do
 			local at = (i - 1) * (spec.every or 0)
-			table.insert(out, { show = at, land = at + (if i == 1 then tell else math.min(tell, spec.tell)), share = spec.share }) -- aimed when it is painted
+			table.insert(out, { show = at, land = at + math.min(tell, spec.tell or tell), share = spec.share }) -- aimed when it is painted
 		end
 	elseif move == "bracket" then
 		local other = (mine + 2 + self.rng:int(0, 1)) % 3 - 1

@@ -1,5 +1,6 @@
 --!strict
 -- Pooled tracers, sparks, bursts, flying coins, danger zones, floating numbers and shake.
+local Rules = require(game.ReplicatedStorage.Shared.Rules)
 local Effects = {}
 local V, C = Vector3.new, CFrame.new
 local rgb = Color3.fromRGB
@@ -212,7 +213,7 @@ local function makeZones()
 		return p
 	end
 	for i = 1, 7 do
-		local z = { time = 9, seconds = 0, edge = disc(rgb(255, 235, 120)), back = disc(rgb(176, 26, 34)), fill = disc(rgb(255, 72, 40)), box = flat(rgb(255, 60, 50), Enum.Material.Neon), full = flat(rgb(255, 44, 30), Enum.Material.Neon), left = flat(rgb(255, 235, 120), Enum.Material.Neon), right = flat(rgb(255, 235, 120), Enum.Material.Neon) }
+		local z = { time = 9, seconds = 0, after = 0, edge = disc(rgb(255, 235, 120)), back = disc(rgb(176, 26, 34)), fill = disc(rgb(255, 72, 40)), box = flat(rgb(255, 60, 50), Enum.Material.Neon), full = flat(rgb(255, 44, 30), Enum.Material.Neon), left = flat(rgb(255, 235, 120), Enum.Material.Neon), right = flat(rgb(255, 235, 120), Enum.Material.Neon) }
 		z.fill.Material, z.box.Transparency, z.full.Transparency = Enum.Material.Neon, 0.7, 0.4
 		zones[i] = z
 	end
@@ -229,7 +230,7 @@ local function makeZones()
 end
 
 local function hideZone(z: any)
-	z.time, z.seconds = 9, 0
+	z.time, z.seconds, z.after, z.red = 9, 0, 0, nil
 	for _, key in { "edge", "back", "fill", "box", "full", "left", "right" } do
 		z[key].CFrame = HIDDEN
 		if z[key].Name == "Danger" then
@@ -242,7 +243,7 @@ end
 function Effects.zone(e: any, squadZ: number, at: number, muzzle: Vector3?)
 	local z = nil
 	for _, one in zones do
-		if one.time >= one.seconds then
+		if one.time >= one.seconds + one.after then
 			z = one
 			break
 		end
@@ -255,6 +256,7 @@ function Effects.zone(e: any, squadZ: number, at: number, muzzle: Vector3?)
 	if e.lane then
 		z.near, z.far = squadZ - 9, e.z - 4
 	elseif e.from then
+		z.after = Rules.STRIKES.roll -- red until the wheel has passed
 		z.near, z.far = squadZ - 5, squadZ + at + 7
 		local w = wheels[nextWheel]
 		nextWheel = nextWheel % #wheels + 1
@@ -308,19 +310,34 @@ function Effects.land(e: any, squadZ: number, at: number)
 	end
 end
 
+-- While one lane is still to be hit, the lanes after it only show their yellow edges. Otherwise
+-- the whole road would be red, with the safe place among it.
+local function held(z: any): boolean
+	for _, o in zones do
+		if o ~= z and (o.lane or o.from) and o.time < o.seconds + o.after and o.seconds - o.time < z.seconds - z.time - 0.2 then
+			return true
+		end
+	end
+	return false
+end
+
 local function drawZones(dt: number)
 	for _, z in zones do
-		if z.time < z.seconds then
+		if z.time < z.seconds + z.after then
 			z.time += dt
 			local k = math.min(1, z.time / z.seconds)
-			if z.time >= z.seconds then
+			if z.time >= z.seconds + z.after then
 				hideZone(z)
 			elseif z.lane or z.from then
 				local length, middle, width = z.far - z.near, -(z.far + z.near) / 2, z.half * 2
-				local blink = if k > 0.7 then math.floor(z.time * 16) % 2 * 0.25 else 0
-				z.box.Size, z.box.CFrame = V(width, 0.05, length), C(z.x, 0.07, middle)
+				z.red = z.red or (if held(z) then nil else z.time - dt)
+				k = if z.red then math.clamp((z.time - z.red) / math.max(0.05, z.seconds - z.red), 0, 1) else 0
+				local blink = if k > 0.7 and k < 1 then math.floor(z.time * 16) % 2 * 0.25 else 0
+				z.box.Size, z.box.CFrame = V(width, 0.05, length), if z.red then C(z.x, 0.07, middle) else HIDDEN
 				z.full.Transparency = 0.45 - blink
-				if z.lane then
+				if not z.red then
+					z.full.CFrame = HIDDEN
+				elseif z.lane then
 					z.full.Size, z.full.CFrame = V(width, 0.05, math.max(0.1, length * k)), C(z.x, 0.1, -(z.far - length * k / 2))
 				else -- fills from the side the wheel comes from
 					local side = if z.from < z.to then 1 else -1

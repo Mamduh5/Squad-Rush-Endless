@@ -316,7 +316,7 @@ function Hud.shout(text: string, color: Color3, seconds: number)
 	Ui.pop(ui.alarm, 1.5)
 	task.delay(seconds, function()
 		if mine == alarm then
-			ui.alarm.Visible = false
+			ui.alarm.Visible, ui.alarm.Text = false, "" -- an old text would show for one frame next time
 		end
 	end)
 end

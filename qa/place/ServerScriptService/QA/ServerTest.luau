@@ -178,6 +178,12 @@ function T.more(check)
 	local first = handle(receipt("c"))
 	store.UpdateAsync = real
 	check("a failed save is not confirmed to Roblox", first == L and rejoined.profile.gems == 160)
+	-- The receipt comes again while another save is still running, and that save fails.
+	store.UpdateAsync = function() task.wait(0.3) error("outage") end
+	rejoined.dirty = true
+	task.spawn(function() again:save(rejoined, 0) end)
+	check("a running save is waited for before Roblox is told", handle(receipt("c")) == L)
+	store.UpdateAsync = real
 	check("its retry confirms without doubling", handle(receipt("c")) == G and rejoined.profile.gems == 160 and Profiles.new(store):load(7, 0).profile.gems == 160)
 	store.UpdateAsync = function() error("outage") end
 	handle(receipt("d"))
@@ -427,8 +433,17 @@ function T.release(check)
 	check("both are granted once and reported once", handle(receipt("k1", 21)) == G and handle(receipt("k2", 22)) == G and p.coins == 2200 and p.gems == 110 and #told == 2)
 	check("two purchases of one pack both count", handle(receipt("k3", 21)) == G and p.coins == 3200)
 	check("a pack of anything but coins or gems is never granted", handle(receipt("k4", 23)) == L and handle(receipt("k5", 24)) == L and p.stage == 16 and p.coins == 3200)
+	do -- thanked only after the save, and still once when the first one failed
+		local real, before = store.UpdateAsync, #told
+		store.UpdateAsync = function() error("outage") end
+		local quick = { save = function(_, e) return server:save(e, 0) end }
+		local try = Purchases.handler(quick, function() return entry end, function(_, product) table.insert(told, product.key) end, products)
+		local first, early = try(receipt("k6", 21)), #told
+		store.UpdateAsync = real
+		check("the player is thanked after the save, once", first == L and early == before and try(receipt("k6", 21)) == G and try(receipt("k6", 21)) == G and #told == before + 1 and p.coins == 4200)
+	end
 	local back = Profiles.new(store):load(41, 0).profile
-	check("bought coins and gems are saved with their receipts", back.coins == 3200 and back.gems == 110 and #back.receipts == 4 and back.stage == 16)
+	check("bought coins and gems are saved with their receipts", back.coins == 4200 and back.gems == 110 and #back.receipts == 5 and back.stage == 16)
 
 	-- The catalog in the game.
 	local packs, keys, ids, fine, on = require(Shared.Products), {}, {}, true, 0
