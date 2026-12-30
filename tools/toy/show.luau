@@ -43,6 +43,10 @@ for i, turnBy in { math.pi - 0.45, math.pi + 0.6 } do
 	put({ "HeavyBody", "HeavyArmL", "HeavyArmR", "HeavyLegL", "HeavyLegR" }, C(-13 + i * 4.4, 0, -592) * A(0, turnBy, 0), 1.35)
 end
 for i, n in { "Tent", "Chest", "Board" } do put({ n }, C(-52 + i * 20, 0, -616) * A(0, math.pi - 0.25, 0)) end
+if T:FindFirstChild("Store") then
+	put({ "Store" }, C(-16, 0, -575) * A(0, math.pi - 0.2, 0)) put({ "Lab" }, C(12, 0, -575) * A(0, math.pi + 0.2, 0))
+	for i = 1, 3 do put({ "PackCoin" .. i }, C(-22 + i * 8, 0, -558) * A(0, math.pi, 0)) put({ "PackGem" .. i }, C(4 + i * 8, 0, -558) * A(0, math.pi, 0)) end
+end
 put({ "Gem" }, C(3, 1.5, -592) * A(0, math.pi, 0))
 local x, z = -40, -640
 for _, p in T:GetChildren() do

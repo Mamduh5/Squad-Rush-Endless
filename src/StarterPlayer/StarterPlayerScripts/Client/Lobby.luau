@@ -89,6 +89,10 @@ end
 
 function Lobby.refresh(p: any)
 	for name, label in tags do
+		if name == "shop" then
+			label.Text = `COINS AND GEMS\n<font color="{if Menus.onSale then "#2F9E44" else "#B86A00"}">{if Menus.onSale then "OPEN" else "OPENS SOON"}</font>`
+			continue
+		end
 		local item = if name == "tank" then Rules.TANK else Rules.WEAPONS[name]
 		local owned = if name == "tank" then p.tank else p.weapons[name]
 		local state, color = `{Rules.format(item.price)} COINS`, "#B86A00"

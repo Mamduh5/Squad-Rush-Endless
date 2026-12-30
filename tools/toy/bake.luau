@@ -47,6 +47,9 @@ job("GatePostGood", function(b) T.GatePost(b, Color3.fromRGB(44, 138, 255)) end,
 for _, n in { "Booth", "Turntable", "FloorStar", "Tent", "Chest", "Board" } do job(n, T[n], { reach = 4, dark = 0.6, reflect = 0.02 }) end
 job("Coin", T.Coin, { reach = 0.3, dark = 0.4, reflect = 0.12 })
 job("Gem", T.Gem, { reach = 0.6, dark = 0.5, reflect = 0.18 })
+local S = load("shops")(Kit)
+for _, n in { "Store", "Lab" } do job(n, S[n], { reach = 4, dark = 0.6, reflect = 0.02 }) end
+for i = 1, 3 do for _, n in { "PackCoin", "PackGem" } do job(n .. i, S[n .. i], { reach = 1.2, dark = 0.55, reflect = 0.06 }) end end
 local P = load("places")(Kit)
 local LARGE = { DeskLamp = true, Globe = true, BookRow = true, Station = true, Windmill = true, Tunnel = true, WaterTower = true }
 for name, build in P do

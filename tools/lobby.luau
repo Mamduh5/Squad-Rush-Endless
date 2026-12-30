@@ -59,6 +59,11 @@ local function sign(cf, w, h, words, color)
 	s.Thickness, s.Color, s.Parent = 4, color:Lerp(INK, 0.6), t
 	for _, x in { -1, 1 } do part(V(0.5, 0.5, 0.4), cf * C(x * (w / 2 - 0.4), h / 2 - 0.4, -0.45), rgb(255, 206, 52), { shape = "Ball", ghost = true, flat = true }) end -- pins
 end
+-- A sign on two poles, for reading across the whole room.
+local function high(cf, w, h, words, color, foot)
+	for _, x in { -1, 1 } do part(V(0.7, cf.Y - O.Y - foot, 0.7), CFrame.new(0, -(cf.Y - O.Y - foot) / 2, 0) * cf * C(x * (w / 2 - 1), 0, 0.7), rgb(238, 206, 156), { ghost = true }) end
+	sign(cf, w, h, words, color)
+end
 -- A price tag: the client writes the player's own state on it.
 local function tag(name, w, h, cf)
 	part(V(w + 0.4, h + 0.4, 0.15), cf * C(0, 0, 0.15), rgb(232, 196, 140), { ghost = true, flat = true })
@@ -104,7 +109,7 @@ end
 
 ------------------------------------------------------------------- armory
 do
-	local B = site(-77, 49)
+	local B = site(-73, 49)
 	toy("Booth", B, 1.4, true)
 	for i, l in { "A", "R", "M", "O", "R", "Y" } do toy("ThingBlock" .. l, B * C(16.4 - (i - 1) * 6.56, 20.2, 0) * A(0, ({ 0.12, -0.1, 0.07, -0.14, 0.09, -0.06 })[i], 0), 1.2) end
 	for _, x in { -11, 0, 11 } do
@@ -164,34 +169,45 @@ do
 	part(V(10, 6, 0.2), N * C(0, 6, -0.12), CREAM, { ghost = true, flat = true, live = true, name = "News" })
 end
 
------------------------------------------------------------------- gem shop
+----------------------------------------------------------------- boost lab
 do
-	local G = site(74, 46)
-	toy("Chest", G, 1.55, true)
-	local gem = toy("Gem", G * C(0, 14.6, 1), 2.6)
+	local G = site(74, 48)
+	toy("Lab", G, 1.3, true)
+	local gem = toy("Gem", G * C(0, 9.2, 0.8), 2.3)
 	gem:SetAttribute("Home", gem.CFrame)
 	gem:SetAttribute("Axis", gem.Position)
 	gem.Name, gem.Parent = "BigGem", live
-	sign(G * C(0, 2.2, -8.4) * A(0.3, 0, 0), 11, 2.8, "GEM SHOP", rgb(168, 98, 246))
+	high(G * C(0, 17.6, 4.4), 17, 4.2, "BOOST LAB", rgb(168, 98, 246), 12)
+end
+
+--------------------------------------------------------------- robux shop
+do
+	local G = site(-114, 47)
+	toy("Store", G, 1.16, true)
+	sign(G * C(0, 19.2, -2.4), 10.2, 4.2, "ROBUX\nSHOP", rgb(20, 140, 134))
+	local pack = { { "PackCoin2", -5 }, { "PackCoin3", 0.4 }, { "PackGem2", -9.6 } }
+	for _, q in pack do toy(q[1], G * C(q[2], 4.76, -3.7), 0.56) end
+	tag("shop", 9.5, 3, G * C(0, 2.0, -9.6) * A(0.3, 0, 0))
+	toy("Chest", site(-136, 47) * A(0, 0.3, 0), 1.0, true)
 end
 
 ----------------------------------------------------------------- army camp
 do
 	local G = site(107, 48)
 	toy("Tent", G, 1.4, true)
-	sign(G * C(0, 2.2, -13.6) * A(0.3, 0, 0), 11, 2.8, "ARMY CAMP", rgb(58, 160, 80))
+	high(G * C(0, 18.2, 1), 17, 4.2, "ARMY CAMP", rgb(58, 160, 80), 0)
 	for i, g in { "Rifle", "Shotgun", "Sniper" } do soldier(g, G * C(-11 - i * 0.6, 0, -11 + i * 4.4) * A(0, -0.5, 0), 1.35) end
 end
 
 ------------------------------------------------- the rest of the bedroom floor
 local function thing(name, degrees, radius, turn, scale) toy(name, site(degrees, radius) * A(0, turn, 0), scale, true) end
 do
-	local at = site(-128, 53)
+	local at = site(-152, 55)
 	toy("ThingBooks", at, 2.1, true) toy("ThingDuck", at * C(0, 10.7, 0), 1.5)
 end
-thing("ThingCrayonRed", -112, 50, 0.4, 1.8) thing("ThingHouse", -154, 56, 0, 1.5) thing("ThingTree", -170, 55, 0, 1.6) thing("ThingTreePink", 176, 56, 0, 1.5)
+thing("ThingHouse", -172, 57, 0, 1.5) thing("ThingTree", -94, 59, 0, 1.6) thing("ThingTreePink", 176, 56, 0, 1.5)
 thing("ThingHouseTeal", 160, 56, 0, 1.5) thing("ThingCar", 146, 53, 1.3, 1.6) thing("ThingPencil", 130, 54, 0.3, 1.8) thing("ThingMarbles", 122, 44, 0, 1.2)
-thing("ThingDice", -142, 42, 0.4, 1.1) thing("ThingTree", 57, 54, 0, 1.5) thing("ThingTreePink", 90, 57, 0, 1.4) thing("ThingBlockT", -52, 62, 0.4, 1.7) thing("ThingBlockB", 19, 64, -0.3, 1.7)
+thing("ThingTree", 57, 54, 0, 1.5) thing("ThingTreePink", 90, 57, 0, 1.4) thing("ThingBlockT", -52, 62, 0.4, 1.7) thing("ThingBlockB", 19, 64, -0.3, 1.7)
 thing("ThingTree", -17, 63, 0, 1.7)
 
 local spawn = Instance.new("SpawnLocation")

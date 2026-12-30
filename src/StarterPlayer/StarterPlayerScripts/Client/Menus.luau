@@ -1,5 +1,6 @@
 --!strict
--- The lobby's interface: currency, shortcuts, the battle button and the four shops.
+-- The lobby's interface: currency, shortcuts, the battle button, three upgrade places
+-- (Armory, Army Camp, Boost Lab), the ranking and the Robux shop.
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -9,7 +10,7 @@ local Rules = require(Shared.Rules)
 local Ui = require(script.Parent.Ui)
 
 local Menus = {}
-Menus.on = {} :: { [string]: any } -- start, buy, boost, select, gems, mute, opened, closed
+Menus.on = {} :: { [string]: any } -- start, buy, boost, select, pack, mute, opened, closed
 Menus.current = nil :: string?
 local make, F = Ui.make, Rules.format
 local LEFT, TOP = Enum.TextXAlignment.Left, Enum.TextYAlignment.Top
@@ -198,47 +199,171 @@ local function buildUpgrades()
 end
 
 local function buildGems()
-	local body = panel("gems", "GEM SHOP", Ui.PURPLE)
+	local body = panel("gems", "BOOST LAB", Ui.PURPLE)
+	Ui.text(body, "Permanent boosts for gems. They work in every stage.", 19, { Size = UDim2.new(1, 0, 0, 24), FontFace = Ui.BODY, TextColor3 = Ui.SOFT })
 	ui.boosts = {}
 	for name, boost in Rules.BOOSTS do
-		local c = card(body, boost.order, 3, 0, 188)
+		local c = card(body, boost.order, 3, 32, 230)
+		local well = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 38), Size = UDim2.fromOffset(62, 58), BackgroundColor3 = Ui.WELL }, c)
+		Ui.round(well, 12)
+		Ui.icon(well, ({ army = "Soldier", damage = "GunRifle", coins = "Coin" })[name], { Size = UDim2.fromScale(1, 1) })
 		Ui.text(c, boost.name, 19, { Position = UDim2.fromOffset(4, 8), Size = UDim2.new(1, -8, 0, 24) }, 2)
-		local value = Ui.text(c, "", 27, { Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 32), RichText = true, TextColor3 = Ui.GOLD }, 2)
-		make("TextLabel", { Position = UDim2.fromOffset(6, 66), Size = UDim2.new(1, -12, 0, 22), TextSize = 16, Text = boost.text, TextColor3 = Ui.SOFT }, c)
+		local value = Ui.text(c, "", 26, { Position = UDim2.fromOffset(0, 98), Size = UDim2.new(1, 0, 0, 30), RichText = true, TextColor3 = Ui.GOLD }, 2)
+		make("TextLabel", { Position = UDim2.fromOffset(6, 127), Size = UDim2.new(1, -12, 0, 20), TextSize = 16, Text = boost.text, TextColor3 = Ui.SOFT }, c)
 		local pips = {}
 		for i = 1, #Rules.BOOST_PRICES do
-			pips[i] = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, (i - 2) * 32, 0, 96), Size = UDim2.fromOffset(26, 11), BackgroundColor3 = Ui.WELL }, c)
+			pips[i] = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, (i - 2) * 32, 0, 152), Size = UDim2.fromOffset(26, 11), BackgroundColor3 = Ui.WELL }, c)
 			Ui.round(pips[i], 5)
 			Ui.border(pips[i], 2)
 		end
-		local b = priceButton(c, "Gem", { Name = "Boost_" .. name, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -20, 0, 54) }, function() fire("boost", name) end)
+		local b = priceButton(c, "Gem", { Name = "Boost_" .. name, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -20, 0, 50) }, function() fire("boost", name) end)
 		ui.boosts[name] = { value = value, pips = pips, price = b }
 	end
-	Ui.text(body, "Permanent boosts. Every elite stage also gives 10 free gems.", 17, { Position = UDim2.fromOffset(0, 192), Size = UDim2.new(1, 0, 0, 22), FontFace = Ui.BODY, TextColor3 = Ui.SOFT })
-	ui.packs = {}
-	for i, product in Products do
-		local c = card(body, i, 3, 218, 112)
-		Ui.icon(c, "Gem", { Position = UDim2.fromOffset(6, 2), Size = UDim2.fromOffset(52, 52) })
-		Ui.text(c, F(product.gems), 28, { Position = UDim2.fromOffset(58, 8), Size = UDim2.new(1, -62, 0, 38), TextXAlignment = LEFT }, 2)
-		local b, face = Ui.button(c, { Name = "Pack_" .. product.key, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -20, 0, 48) }, Ui.GREY, function() fire("gems", product) end)
-		face.TextSize = 20
-		face.Text = "Not on sale yet"
-		if product.id > 0 then
-			face.Text = "..."
+	local tip = make("Frame", { Name = "Tip", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 58), BackgroundColor3 = Ui.WELL }, body)
+	Ui.round(tip, 14)
+	Ui.icon(tip, "Gem", { Position = UDim2.fromOffset(8, 4), Size = UDim2.fromOffset(50, 50) })
+	ui.free = make("TextLabel", { Position = UDim2.fromOffset(66, 4), Size = UDim2.new(1, -76, 1, -8), TextSize = 19, TextWrapped = true, TextXAlignment = LEFT }, tip)
+end
+
+------------------------------------------------------------------- Robux shop
+-- A toy store of its own: a striped awning, two shelves (coins, gems) and three packs on each.
+-- It shows what Roblox says each pack costs; a pack without a price cannot be pressed.
+local ROBUX = utf8.char(0xE002)
+local TEAL, TEAL2, NAVY = Color3.fromRGB(34, 178, 172), Color3.fromRGB(16, 104, 112), Color3.fromRGB(30, 46, 92)
+local SHELVES = { { "coins", "COINS", "Coin", Ui.GOLD }, { "gems", "GEMS", "Gem", Color3.fromRGB(226, 160, 255) } }
+Menus.onSale = false
+Menus.granted = -9
+for _, product in Products do
+	Menus.onSale = Menus.onSale or product.id > 0
+end
+
+-- price: a number of Robux, or a word for why there is none.
+function Menus.setPrice(key: string, price: any)
+	local view = ui.packs[key]
+	view.price = if type(price) == "number" then price else nil
+	view.face.Text = if view.price then `{ROBUX} {F(view.price)}` else price
+	view.face.TextSize = if view.price then 27 else 19
+	Ui.paint(view.button, if view.price then Ui.GREEN else Ui.GREY)
+end
+
+local asking = {}
+local function askPrices()
+	for _, product in Products do
+		if product.id <= 0 then
+			Menus.setPrice(product.key, "Not on sale yet")
+		elseif not ui.packs[product.key].price and not asking[product.key] then
+			asking[product.key] = true
+			Menus.setPrice(product.key, "...")
 			task.spawn(function()
 				-- The price is whatever Roblox charges this player; it is never written here.
 				local ok, info = pcall(function()
 					return MarketplaceService:GetProductInfoAsync(product.id, Enum.InfoType.Product)
 				end)
-				if ok and info and info.IsForSale and info.PriceInRobux then
-					face.Text = utf8.char(0xE002) .. " " .. F(info.PriceInRobux)
-					Ui.paint(b, Ui.GREEN)
-					ui.packs[product.key] = true
-				else
-					face.Text = "Unavailable"
-				end
+				asking[product.key] = nil
+				Menus.setPrice(product.key, if ok and info and info.IsForSale and info.PriceInRobux then info.PriceInRobux elseif ok then "Unavailable" else "Try again later")
 			end)
 		end
+	end
+end
+
+local function buildShop()
+	local p = make("Frame", { Name = "ROBUX SHOP", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 22), Size = UDim2.fromOffset(700, 412), Visible = false, ZIndex = 5, BackgroundColor3 = NAVY }, gui)
+	Ui.round(p, 22)
+	Ui.border(p, 4, Ui.INK)
+	ui.panels.shop = p
+	-- The awning, with round tongues hanging over the shelf.
+	local awning = make("Frame", { Name = "Awning", Position = UDim2.fromOffset(-12, -14), Size = UDim2.new(1, 24, 0, 74), BackgroundTransparency = 1, ZIndex = 2 }, p)
+	local STRIPES = 12
+	for i = 0, STRIPES - 1 do
+		local hue = if i % 2 == 0 then TEAL else Ui.PAPER
+		local stripe = make("Frame", { Position = UDim2.fromScale(i / STRIPES, 0), Size = UDim2.new(1 / STRIPES, 1, 0, 58), BackgroundColor3 = hue, ZIndex = 2 }, awning)
+		make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(0.78, 0.8, 0.86)) }, stripe)
+		local tongue = make("Frame", { Position = UDim2.new(i / STRIPES, 0, 0, 40), Size = UDim2.new(1 / STRIPES, 1, 0, 34), BackgroundColor3 = hue:Lerp(Color3.new(0.5, 0.54, 0.64), 0.28) }, awning)
+		Ui.round(tongue, 17)
+	end
+	make("Frame", { Position = UDim2.fromOffset(0, -3), Size = UDim2.new(1, 0, 0, 9), BackgroundColor3 = TEAL2, ZIndex = 3 }, awning)
+	local plate = make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -2), Size = UDim2.fromOffset(300, 54), BackgroundColor3 = Ui.RED, ZIndex = 4 }, awning)
+	Ui.round(plate, 16)
+	Ui.border(plate, 4, Ui.PAPER)
+	Ui.shade(plate)
+	Ui.text(plate, "ROBUX SHOP", 33, { Size = UDim2.fromScale(1, 1), ZIndex = 5 }, 3)
+	local close = Ui.button(p, { Name = "Close", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 14, 0, -16), Size = UDim2.fromOffset(56, 58), ZIndex = 8 }, Ui.RED, function()
+		Menus.close()
+	end)
+	close.Face.Text = "X"
+
+	-- Two shelves. Each tab also says how much the player has.
+	ui.tabs, ui.shelves, ui.packs = {}, {}, {}
+	for i, spec in SHELVES do
+		local kind, words, icon, color = spec[1] :: string, spec[2] :: string, spec[3] :: string, spec[4] :: Color3
+		local tab = make("TextButton", { Name = "Tab_" .. kind, Position = UDim2.new((i - 1) * 0.5, if i == 1 then 16 else 5, 0, 70), Size = UDim2.new(0.5, -21, 0, 50), BackgroundTransparency = 0, BackgroundColor3 = Ui.CARD }, p)
+		Ui.round(tab, 14)
+		local edge = Ui.border(tab, 3)
+		Ui.icon(tab, icon, { Position = UDim2.fromOffset(6, 2), Size = UDim2.fromOffset(46, 46) })
+		Ui.text(tab, words, 25, { Position = UDim2.fromOffset(56, 0), Size = UDim2.new(0.4, 0, 1, 0), TextXAlignment = LEFT, TextColor3 = color }, 2.5)
+		local have = make("TextLabel", { Name = "Have", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.new(0.6, -50, 1, 0), TextSize = 17, TextXAlignment = Enum.TextXAlignment.Right }, tab)
+		tab.Activated:Connect(function()
+			Menus.shelfOf(kind)
+			fire("picked")
+		end)
+		ui.tabs[kind] = { button = tab, edge = edge, have = have, color = color }
+		ui.shelves[kind] = make("Frame", { Name = "Shelf_" .. kind, Position = UDim2.fromOffset(16, 130), Size = UDim2.new(1, -32, 1, -172), BackgroundTransparency = 1, Visible = false }, p)
+	end
+	local count = { coins = 0, gems = 0 }
+	for _, product in Products do
+		count[product.currency] += 1
+		local color = ui.tabs[product.currency].color
+		local c = make("Frame", { Name = product.key, BackgroundColor3 = Ui.PAPER }, ui.shelves[product.currency])
+		Ui.round(c, 18)
+		Ui.border(c, 4, color:Lerp(Ui.INK, 0.25))
+		local stage = make("Frame", { Name = "Stage", BackgroundColor3 = NAVY:Lerp(color, 0.16) }, c)
+		Ui.round(stage, 14)
+		make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(0.55, 0.58, 0.7)) }, stage)
+		local glow = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromScale(0.86, 0.86), BackgroundColor3 = color, BackgroundTransparency = 0.72 }, stage)
+		make("UIAspectRatioConstraint", {}, glow)
+		make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, glow)
+		local art = Ui.icon(stage, product.picture, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.06, 1.06), ZIndex = 2 })
+		make("UIAspectRatioConstraint", {}, art)
+		local name = Ui.text(c, product.name, 19, { Name = "Title", TextColor3 = Ui.INK, FontFace = Ui.BODY })
+		local amount = make("Frame", { Name = "Amount", BackgroundTransparency = 1 }, c)
+		local line = make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, amount)
+		Ui.icon(amount, if product.currency == "coins" then "Coin" else "Gem", { Size = UDim2.fromOffset(38, 38), LayoutOrder = 1 })
+		Ui.text(amount, F(product.amount), 33, { Name = "Number", AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 1, 0), LayoutOrder = 2, TextColor3 = color }, 3)
+		local note = make("TextLabel", { Name = "Note", TextSize = 15, TextWrapped = true, TextColor3 = Ui.INK, TextTransparency = 0.2, Text = product.note }, c)
+		local b, face = Ui.button(c, { Name = "Pack_" .. product.key }, Ui.GREY, function() fire("pack", product) end)
+		ui.packs[product.key] = { card = c, stage = stage, name = name, amount = amount, line = line, note = note, button = b, face = face, order = count[product.currency], price = nil }
+		Menus.setPrice(product.key, "...")
+	end
+	ui.shopNote = make("TextLabel", { Name = "ShopNote", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -9), Size = UDim2.new(1, -32, 0, 24), TextScaled = true, TextColor3 = Ui.WHITE }, p)
+	make("UITextSizeConstraint", { MaxTextSize = 17 }, ui.shopNote)
+end
+
+function Menus.shelfOf(kind: string)
+	ui.shelfKind = kind
+	for name, tab in ui.tabs do
+		local on = name == kind
+		ui.shelves[name].Visible = on
+		tab.button.BackgroundColor3 = if on then TEAL2 else NAVY:Lerp(Ui.WHITE, 0.16)
+		tab.edge.Color = if on then tab.color else Ui.INK
+	end
+end
+
+-- One line under the shelf. Without words it says what is always true.
+function Menus.shopSays(words: string?, color: Color3?)
+	ui.shopNote.Text = words or (if profile and not profile.saving then "Purchases are off in this session, because your save could not be loaded."
+		elseif Menus.onSale then "Always optional: everything can also be earned by playing."
+		else "The shop opens soon. Everything can be earned by playing.")
+	ui.shopNote.TextColor3 = color or Ui.WHITE
+end
+
+function Menus.pack(currency: string, amount: number)
+	Ui.pop(if currency == "gems" then ui.gemPill else ui.coinPill, 1.3)
+	Ui.pop(ui.tabs[currency].button, 1.1)
+	Menus.granted = os.clock()
+	Menus.shopSays(`Thank you! +{F(amount)} {currency}`, ui.tabs[currency].color)
+	if Menus.current ~= "shop" then -- a receipt can arrive late, even after joining again
+		Menus.notice(`Your purchase has arrived: +{F(amount)} {currency}`)
+		task.delay(6, function() Menus.refresh(profile) end)
 	end
 end
 
@@ -253,7 +378,7 @@ local function buildTop()
 	Ui.round(mine, 14)
 	Ui.border(mine, 3, Ui.GOLD)
 	ui.mine = Ui.text(mine, "", 21, { Position = UDim2.fromOffset(12, 3), Size = UDim2.new(1, -24, 0, 28), TextXAlignment = LEFT }, 2)
-	make("TextLabel", { Position = UDim2.fromOffset(12, 29), Size = UDim2.new(1, -24, 0, 20), TextSize = 15, TextXAlignment = LEFT, TextColor3 = Ui.SOFT, Text = "Highest stage cleared. Purchased boosts count too. Updates every two minutes." }, mine)
+	make("TextLabel", { Position = UDim2.fromOffset(12, 29), Size = UDim2.new(1, -24, 0, 20), TextSize = 15, TextXAlignment = LEFT, TextColor3 = Ui.SOFT, Text = "Highest stage cleared. Robux purchases count too. Updates every two minutes." }, mine)
 	ui.rows = {}
 end
 
@@ -333,9 +458,9 @@ end
 local function buildLobby()
 	local l = make("Frame", { Name = "Lobby", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false }, gui)
 	ui.lobby = l
-	local side = make("Frame", { Name = "Side", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, -46), Size = UDim2.fromOffset(156, 226), BackgroundTransparency = 1 }, l)
+	local side = make("Frame", { Name = "Side", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, -30), Size = UDim2.fromOffset(156, 290), BackgroundTransparency = 1 }, l)
 	ui.side = side
-	for i, spec in { { "weapons", "Armory", "GunMachineGun", Ui.ORANGE }, { "upgrades", "Army", "Soldier", Ui.GREEN }, { "gems", "Gems", "Gem", Ui.PURPLE }, { "top", "Top 100", nil, Ui.BLUE } } do
+	for i, spec in { { "weapons", "Armory", "GunMachineGun", Ui.ORANGE }, { "upgrades", "Army", "Soldier", Ui.GREEN }, { "gems", "Boosts", "Gem", Ui.PURPLE }, { "top", "Top 100", nil, Ui.BLUE } } do
 		local x, y = (i - 1) % 2, math.floor((i - 1) / 2)
 		local b, face = Ui.button(side, { Name = "Open_" .. spec[1] :: string, Position = UDim2.fromOffset(x * 80, y * 84), Size = UDim2.fromOffset(74, 78) }, spec[4] :: Color3, function()
 			if Menus.current == spec[1] then
@@ -359,9 +484,21 @@ local function buildLobby()
 		ui.shortcuts[i] = b
 	end
 
+	-- The Robux shop has its own button, and a plus on each currency leads to its shelf.
+	local shop, shopFace = Ui.button(side, { Name = "Open_shop", Position = UDim2.fromOffset(0, 168), Size = UDim2.fromOffset(154, 58) }, TEAL, function()
+		if Menus.current == "shop" then
+			Menus.close()
+		else
+			Menus.open("shop")
+		end
+	end)
+	Ui.icon(shopFace, "PackCoin3", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, -2), Size = UDim2.fromOffset(56, 56) })
+	Ui.text(shopFace, "SHOP", 25, { Position = UDim2.fromOffset(56, 0), Size = UDim2.new(1, -60, 1, 0) }, 2.5)
+	ui.shopButton = shop
+
 	ui.battle, ui.battleFace = Ui.button(l, { Name = "Battle", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(280, 78) }, Ui.RED, function() fire("start") end)
 	ui.battleFace.TextSize = 30
-	ui.mute = make("TextButton", { Name = "Mute", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0, 14, 0.5, 12), Size = UDim2.fromOffset(154, 32), BackgroundTransparency = 0.25, BackgroundColor3 = Ui.INK, Text = "Sound on", TextSize = 17 }, l)
+	ui.mute = make("TextButton", { Name = "Mute", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0, 14, 0.5, 60), Size = UDim2.fromOffset(154, 32), BackgroundTransparency = 0.25, BackgroundColor3 = Ui.INK, Text = "Sound on", TextSize = 17 }, l)
 	Ui.round(ui.mute, 12)
 	ui.mute.Activated:Connect(function() fire("mute") end)
 	ui.goal = make("TextLabel", { Name = "Goal", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -104), Size = UDim2.fromOffset(470, 34), BackgroundTransparency = 0.2, BackgroundColor3 = Ui.INK, TextSize = 19, RichText = true }, l)
@@ -372,20 +509,50 @@ function Menus.init(screen: ScreenGui)
 	gui = screen
 	buildLobby()
 	-- Shown in the lobby and on the result screen.
-	local wallet = make("Frame", { Name = "Wallet", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(330, 44), BackgroundTransparency = 1, Visible = false, ZIndex = 7 }, gui)
+	local wallet = make("Frame", { Name = "Wallet", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(392, 44), BackgroundTransparency = 1, Visible = false, ZIndex = 7 }, gui)
 	ui.wallet = wallet
-	ui.coinPill, ui.coins = Ui.pill(wallet, "Coin", Ui.GOLD, { Name = "Coins", Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(164, 44) })
-	ui.gemPill, ui.gems = Ui.pill(wallet, "Gem", Color3.fromRGB(232, 170, 255), { Name = "Gems", Position = UDim2.fromOffset(182, 0), Size = UDim2.fromOffset(148, 44) })
+	ui.coinPill, ui.coins = Ui.pill(wallet, "Coin", Ui.GOLD, { Name = "Coins", Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(190, 44) })
+	ui.gemPill, ui.gems = Ui.pill(wallet, "Gem", Color3.fromRGB(232, 170, 255), { Name = "Gems", Position = UDim2.fromOffset(212, 0), Size = UDim2.fromOffset(178, 44) })
+	ui.plus = {}
+	for i, pill in { ui.coinPill, ui.gemPill } do
+		local kind = SHELVES[i][1] :: string
+		local b, face = Ui.button(pill, { Name = "Plus_" .. kind, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 8, 0.5, 0), Size = UDim2.fromOffset(44, 44), ZIndex = 4 }, TEAL, function() Menus.open("shop", kind) end)
+		face.Text, face.TextSize = "+", 32
+		ui.plus[i] = b
+	end
 	ui.notice = Ui.text(gui, "", 19, { Name = "Notice", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 62), Size = UDim2.fromOffset(660, 28), TextColor3 = Ui.GOLD, Visible = false, ZIndex = 8 }, 2.5)
 	buildWeapons()
 	buildUpgrades()
 	buildGems()
+	buildShop()
 	buildTop()
 end
 
 function Menus.fit(tall: boolean)
 	for kind, p in ui.panels do
-		p.Size = UDim2.fromOffset(if tall then 512 else 660, if tall and kind == "weapons" then 552 else 408)
+		p.Size = UDim2.fromOffset(if tall then 512 elseif kind == "shop" then 700 else 660, if tall and kind == "shop" then 596 elseif tall and kind == "weapons" then 552 elseif kind == "shop" then 412 else 408)
+	end
+	ui.panels.shop.Position = UDim2.new(0.5, 0, 0.5, if tall then 40 else 30)
+	for _, pack in ui.packs do
+		local i, c = pack.order - 1, pack.card
+		if tall then -- three wide rows: picture, words, price
+			c.Position, c.Size = UDim2.new(0, 0, i / 3, if i > 0 then 4 * i else 0), UDim2.new(1, 0, 1 / 3, -8)
+			pack.stage.Position, pack.stage.Size = UDim2.fromOffset(8, 8), UDim2.new(0, 142, 1, -16)
+			pack.amount.Position, pack.amount.Size = UDim2.fromOffset(156, 6), UDim2.new(1, -312, 0, 40)
+			pack.name.Position, pack.name.Size = UDim2.fromOffset(160, 46), UDim2.new(1, -316, 0, 24)
+			pack.note.Position, pack.note.Size = UDim2.fromOffset(160, 70), UDim2.new(1, -316, 1, -76)
+			pack.button.AnchorPoint, pack.button.Position, pack.button.Size = Vector2.new(1, 0.5), UDim2.new(1, -12, 0.5, 0), UDim2.fromOffset(136, 62)
+		else -- three columns
+			c.Position, c.Size = UDim2.new(i / 3, i * 4, 0, 0), UDim2.new(1 / 3, -8, 1, 0)
+			pack.stage.Position, pack.stage.Size = UDim2.fromOffset(8, 8), UDim2.new(1, -16, 0, 94)
+			pack.amount.Position, pack.amount.Size = UDim2.fromOffset(6, 82), UDim2.new(1, -12, 0, 38)
+			pack.name.Position, pack.name.Size = UDim2.fromOffset(6, 121), UDim2.new(1, -12, 0, 22)
+			pack.note.Position, pack.note.Size = UDim2.fromOffset(10, 142), UDim2.new(1, -20, 0, 36)
+			pack.button.AnchorPoint, pack.button.Position, pack.button.Size = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -8), UDim2.new(1, -24, 0, 52)
+		end
+		pack.line.HorizontalAlignment = if tall then Enum.HorizontalAlignment.Left else Enum.HorizontalAlignment.Center
+		pack.name.TextXAlignment = if tall then LEFT else Enum.TextXAlignment.Center
+		pack.note.TextXAlignment, pack.note.TextYAlignment = pack.name.TextXAlignment, TOP
 	end
 	local across = if tall then 3 else 6
 	for i, name in SHELF do
@@ -410,9 +577,11 @@ function Menus.fit(tall: boolean)
 	for i, b in ui.shortcuts do
 		b.Position = if tall then UDim2.fromOffset((i - 1) * 84, 0) else UDim2.fromOffset((i - 1) % 2 * 80, math.floor((i - 1) / 2) * 84)
 	end
+	ui.shopButton.Position = if tall then UDim2.fromOffset(4 * 84, 10) else UDim2.fromOffset(0, 168)
+	ui.shopButton.Size = UDim2.fromOffset(if tall then 140 else 154, 58)
 	ui.side.AnchorPoint = if tall then Vector2.new(0.5, 0) else Vector2.new(0, 0.5)
-	ui.side.Position = if tall then UDim2.new(0.5, -88, 0, 116) else UDim2.new(0, 14, 0.5, -46)
-	ui.mute.Position = if tall then UDim2.new(0.5, -77, 0, 204) else UDim2.new(0, 14, 0.5, 12)
+	ui.side.Position = if tall then UDim2.new(0.5, -160, 0, 116) else UDim2.new(0, 14, 0.5, -30)
+	ui.mute.Position = if tall then UDim2.new(0.5, -77, 0, 204) else UDim2.new(0, 14, 0.5, 60)
 	ui.battle.Position = UDim2.new(0.5, 0, 1, if tall then -184 else -16)
 	ui.goal.Position = UDim2.new(0.5, 0, 1, if tall then -272 else -104)
 end
@@ -425,9 +594,15 @@ function Menus.open(kind: string, name: string?)
 		-- Opens on what the player is saving for, not on what they already have.
 		Menus.pick(name or Rules.nextUnlock(profile) or profile.weapon)
 	end
-	for name, p in ui.panels do
-		p.Visible = name == kind
+	if kind == "shop" then
+		Menus.shelfOf(name or ui.shelfKind or "coins")
+		Menus.shopSays()
+		askPrices()
 	end
+	for other, p in ui.panels do
+		p.Visible = other == kind
+	end
+	ui.side.Visible, ui.mute.Visible = kind ~= "shop", kind ~= "shop"
 	Menus.current = kind
 	if kind == "top" then
 		Menus.setBoard(board)
@@ -443,6 +618,7 @@ function Menus.close()
 	for _, p in ui.panels do
 		p.Visible = false
 	end
+	ui.side.Visible, ui.mute.Visible = true, true
 	if Menus.current then
 		Menus.current = nil
 		fire("closed")
@@ -452,6 +628,9 @@ end
 function Menus.show(lobby: boolean, wallet: boolean)
 	ui.lobby.Visible = lobby
 	ui.wallet.Visible = wallet
+	for _, b in ui.plus do
+		b.Visible = lobby
+	end
 	if not lobby then
 		Menus.close()
 	end
@@ -515,6 +694,9 @@ function Menus.refresh(p: any)
 	ui.dot_weapons.Visible = coming ~= nil and p.coins >= coming.price
 	ui.dot_upgrades.Visible = p.coins >= math.min(price, Rules.armyPrice(p.army))
 	ui.mine.Text = Menus.standing()
+	ui.tabs.coins.have.Text, ui.tabs.gems.have.Text = "You have " .. F(p.coins), "You have " .. F(p.gems)
+	local elite = math.ceil(p.stage / 5) * 5
+	ui.free.Text = `Free gems: beat elite stage {F(elite)} for the first time and get {Rules.gemReward(elite)} gems.`
 	Menus.notice(if p.saving then nil else "Your save could not be loaded. Progress in this session will not be kept.")
 end
 
@@ -544,7 +726,7 @@ function Menus.denied(kind: string, gems: boolean?)
 end
 
 function Menus.canBuyPack(product: any): boolean
-	return ui.packs[product.key] == true
+	return product.id > 0 and ui.packs[product.key].price ~= nil and profile ~= nil and profile.saving == true
 end
 
 function Menus.busy(value: boolean)

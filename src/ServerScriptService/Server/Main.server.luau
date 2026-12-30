@@ -200,7 +200,7 @@ MarketplaceService.ProcessReceipt = Purchases.handler(profiles, function(userId)
 end, function(entry, product)
 	local player = Players:GetPlayerByUserId(entry.userId)
 	if player and sessions[player] then
-		update:FireClient(player, sessions[player]:view(), { gems = product.gems })
+		update:FireClient(player, sessions[player]:view(), { currency = product.currency, amount = product.amount })
 	end
 end)
 

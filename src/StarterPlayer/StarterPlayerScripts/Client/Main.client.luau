@@ -554,9 +554,10 @@ Menus.on = {
 		refresh()
 		Menus.bought(name)
 	end,
-	-- Only Roblox's own prompt can take Robux, and only a server receipt adds gems.
-	gems = function(product: any)
-		if product.id > 0 and Menus.canBuyPack(product) then
+	-- Only Roblox's own prompt can take Robux, and only a server receipt adds coins or gems.
+	pack = function(product: any)
+		if Menus.canBuyPack(product) then
+			Audio.play("click")
 			MarketplaceService:PromptProductPurchase(player, product.id)
 		else
 			Audio.play("denied")
@@ -618,9 +619,16 @@ end)
 updates.OnClientEvent:Connect(function(new, granted)
 	profile = new
 	refresh()
-	if granted and granted.gems then
+	if granted then
 		Audio.play("buy")
-		Menus.bought("gems", true)
+		Audio.play("gateGood")
+		Menus.pack(granted.currency, granted.amount)
+	end
+end)
+-- The prompt closing proves nothing. It only decides what the shop says while the receipt is on its way.
+MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId: number, _: number, paid: boolean)
+	if userId == player.UserId and os.clock() - Menus.granted > 5 then
+		Menus.shopSays(if paid then "Roblox is confirming your purchase. It arrives by itself, even if you leave." else nil)
 	end
 end)
 

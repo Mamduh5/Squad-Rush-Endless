@@ -114,6 +114,12 @@ local GROUPS: { [string]: any } = {
 	Helmet = { pieces = { "SoldierBody" }, turn = math.rad(200), middle = 2.72, reach = 0.92 },
 	Brute = { pieces = { "BruteBody" }, turn = math.rad(190), middle = 2.86, reach = 0.98 },
 	Destroyer = { pieces = { "DestroyerHull", "DestroyerJaw", "DestroyerTurret", "DestroyerGun" }, turn = math.rad(200), middle = 2.2, reach = 3 },
+	PackCoin1 = { pieces = { "PackCoin1" }, turn = math.rad(180), tip = 0.28, middle = 1.0, reach = 2.7 },
+	PackCoin2 = { pieces = { "PackCoin2" }, turn = math.rad(180), tip = 0.2, middle = 2.6, reach = 3.5 },
+	PackCoin3 = { pieces = { "PackCoin3" }, turn = math.rad(172), tip = 0.24, middle = 2.9, reach = 4.6 },
+	PackGem1 = { pieces = { "PackGem1" }, turn = math.rad(180), tip = 0.2, middle = 2.2, reach = 2.8 },
+	PackGem2 = { pieces = { "PackGem2" }, turn = math.rad(170), tip = 0.3, middle = 2.4, reach = 3.4 },
+	PackGem3 = { pieces = { "PackGem3" }, turn = math.rad(168), tip = 0.16, middle = 2.7, reach = 4.2 },
 	Automaton = { pieces = { "AutomatonHead" }, turn = math.rad(195), middle = 4.4, reach = 1.25 },
 	Tank = { pieces = { "TankHull", "TankTurret", "TankGun" }, turn = math.rad(222), middle = 1.9, reach = 3.4 },
 }
@@ -129,7 +135,7 @@ function Ui.icon(parent: Instance, name: string, props: { [string]: any }, zoom:
 	if group then
 		for _, piece in group.pieces do
 			local p = Toy:WaitForChild(piece):Clone()
-			p.CFrame = CFrame.Angles(0, group.turn, 0) * CFrame.new(0, -group.middle, 0) * p:GetAttribute("Rest")
+			p.CFrame = CFrame.Angles(group.tip or 0, 0, 0) * CFrame.Angles(0, group.turn, 0) * CFrame.new(0, -group.middle, 0) * p:GetAttribute("Rest")
 			p.Parent = v
 		end
 		reach = group.reach

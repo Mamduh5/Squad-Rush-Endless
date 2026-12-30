@@ -1,16 +1,17 @@
 --!strict
--- Turns developer product receipts into gems exactly once. The receipt id and the gems
--- are saved in the same record, and Roblox is told "granted" only after that save.
+-- Turns developer product receipts into coins or gems exactly once. The receipt id and the
+-- amount are saved in the same record, and Roblox is told "granted" only after that save.
 local Products = require(game.ReplicatedStorage.Shared.Products)
 
 local Purchases = {}
 local KEEP = 100 -- receipt ids remembered per player
+local CURRENCY = { coins = true, gems = true }
 local GRANTED, LATER = Enum.ProductPurchaseDecision.PurchaseGranted, Enum.ProductPurchaseDecision.NotProcessedYet
 
 function Purchases.find(productId: any, products: any?): any
 	if type(productId) == "number" and productId > 0 then
 		for _, product in products or Products do
-			if product.id == productId then
+			if product.id == productId and CURRENCY[product.currency] and product.amount > 0 then
 				return product
 			end
 		end
@@ -33,13 +34,13 @@ function Purchases.handler(profiles: any, entryOf: (number) -> any, onGrant: ((a
 			if #p.receipts > KEEP then
 				table.remove(p.receipts, 1)
 			end
-			p.gems = math.min(2 ^ 53, p.gems + product.gems)
+			p[product.currency] = math.min(2 ^ 53, p[product.currency] + product.amount)
 			entry.dirty = true
 			if onGrant then
 				onGrant(entry, product)
 			end
 		end
-		-- If this save fails the gems stay usable here, and the repeated receipt is
+		-- If this save fails the purchase stays usable here, and the repeated receipt is
 		-- recognised by its id. If the server dies instead, neither was saved.
 		if profiles:save(entry) and not entry.dirty then
 			return GRANTED
