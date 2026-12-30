@@ -2,7 +2,7 @@
 
 ## Status
 
-**V0.5 is public since 2026-12-30.** The owner released it; the public page (checked signed out) shows it with a Play button, rated Mild, "Ages 16+" (Roblox's trial phase), Shooter / PvE Shooter, 12 players per server. Place version 96 was the published one at the last check, just before the release. Tag `v0.5` (same as `v0.5-rc2`), branch `v0.5`, models in `models/v0.5-models.rbxm`. The owner played it on a phone the same day: passed.
+**V0.5 is public since 2026-12-30.** The owner released it; the public page (checked signed out) shows it with a Play button, rated Mild, "Ages 16+" (Roblox's trial phase), Shooter / PvE Shooter, 12 players per server. Place version 96 was the published one at the last check, just before the release. Tag `v0.5-release` (same as `v0.5-rc2`), branch `v0.5`, models in `models/v0.5-models.rbxm`. The owner played it on a phone the same day: passed.
 
 - Place `112856657506415`, universe `10796733910`. Restoring: `AGENTS.md`, "Recovery".
 - The owner played V0.4 on a phone on 2026-12-30, wanted to continue, and decided to finish the game with V0.5: two bosses, a Robux shop, separate upgrade places, release preparation. No further version is planned.
