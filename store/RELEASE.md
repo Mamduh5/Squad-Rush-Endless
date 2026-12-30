@@ -75,7 +75,7 @@ Two honest details, if asked: your side are plastic toy soldiers with toy blaste
 
 You need an account in good standing that is at least two days old, and the age check of the creator (face scan or ID).
 
-First set the server size to 12 players (it is Roblox's default of 50; only two at once were ever tested, and every player brings up to nine soldiers into the headquarters).
+The server size is 12 players (set on 2026-12-30). Raise it only after a test with more people: every player brings up to nine soldiers into the headquarters.
 
 1. Studio, File, Publish to Roblox. When asked whether the content is age-restricted, answer **No**.
 2. Creator Dashboard, your game, Publish settings, Manage Audience, Manage access: switch from Private to Public, Save Changes.

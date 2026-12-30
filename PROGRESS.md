@@ -42,7 +42,7 @@ An independent review (visual, gameplay, purchases, then a second reviewer tryin
 - Two real players in the published game are not confirmed yet.
 - A squad with a tank that stops steering still wins 44 to 68% of its stages (V0.4: 8 to 50%); a Shotgun squad without the tank always loses.
 - In a simulated Full HD window Studio managed only about 13 fps on the busy test computer. Not measured in the real Roblox client.
-- Never tested with more than two players on one server, while Roblox's default lets in 50 (seen on 2026-12-30). Recommended: 12, set before the release.
+- Never tested with more than two players on one server. The server size is 12 (set on 2026-12-30, owner's choice; Roblox's default was 50).
 - Sound was never heard by the developer.
 - After stage 18 the three bosses and battlefields repeat in turn; after about stage 41 every weapon is owned. Without buying weapons the game becomes a wall from about stage 25.
 - The generator is version 5, so known stages have new bosses and layouts. Saves keep their format (schema 3).
