@@ -66,7 +66,7 @@ Five stages each, in turn: **Bedroom Floor** (1 to 5), **Study Desk** (6 to 10),
 
 ## Gems and the Robux shop
 
-Optional. The Robux shop sells three coin packs (1,000, 3,500 and 9,000) and three gem packs (80, 240 and 600), nothing else. It is not open until the owner creates the products. For comparison, a won stage pays about 135 coins at stage 1 and 391 at stage 20.
+Optional. The Robux shop sells three coin packs (1,000, 3,500 and 9,000) and three gem packs (80, 240 and 600), nothing else, at 49, 129 and 299 Robux or less, depending on the player's region. For comparison, a won stage pays about 135 coins at stage 1 and 391 at stage 20.
 
 Free gems: 10 for the first victory over each elite stage. Gems buy only permanent boosts, in the Boost Lab, three levels each at 60, 120 and 240 gems:
 

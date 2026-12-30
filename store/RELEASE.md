@@ -4,28 +4,30 @@ Everything here needs your account, your money or your decision, so nobody has d
 
 ## 1. Try V0.5 privately
 
-Studio, File, Publish to Roblox. The game stays private. Play it on your phone: the Destroyer appears at stage 9, the Automaton at stage 14, and the headquarters has a new Boost Lab and Robux shop. The shop says "Not on sale yet" until step 2 is done.
+Studio, File, Publish to Roblox. The game stays private. Play it on your phone: the Destroyer appears at stage 9, the Automaton at stage 14, and the headquarters has a new Boost Lab and Robux shop.
 
-## 2. Create the six products
+## 2. The six products (done on 2026-12-30)
 
-Creator Hub, your game, Monetization, Developer Products, Create developer product. You confirmed these prices on 2026-12-30.
+| Pack | Contents | Price | Id |
+|---|---|---|---|
+| Coin Stack | 1,000 coins | 49 Robux | 3755932253 |
+| Coin Sack | 3,500 coins | 129 Robux | 3755932997 |
+| Coin Chest | 9,000 coins | 299 Robux | 3755933266 |
+| Gem Pouch | 80 gems | 49 Robux | 3755933721 |
+| Gem Case | 240 gems | 129 Robux | 3755933972 |
+| Gem Vault | 600 gems | 299 Robux | 3755934306 |
 
-| Key | Name | Contents | Price | Icon | Description |
-|---|---|---|---|---|---|
-| `coins1` | Coin Stack | 1,000 coins | 49 Robux | `product-coins1.png` | 1,000 coins for weapons, the support tank and your army. |
-| `coins2` | Coin Sack | 3,500 coins | 129 Robux | `product-coins2.png` | 3,500 coins for weapons, the support tank and your army. |
-| `coins3` | Coin Chest | 9,000 coins | 299 Robux | `product-coins3.png` | 9,000 coins for weapons, the support tank and your army. |
-| `gems1` | Gem Pouch | 80 gems | 49 Robux | `product-gems1.png` | 80 gems for permanent boosts in the Boost Lab. |
-| `gems2` | Gem Case | 240 gems | 129 Robux | `product-gems2.png` | 240 gems for permanent boosts in the Boost Lab. |
-| `gems3` | Gem Vault | 600 gems | 299 Robux | `product-gems3.png` | 600 gems for permanent boosts in the Boost Lab. |
+You may see 39, 95 and 219 instead. That is Roblox's Managed Pricing, which is on by default: it lowers prices by region (never below 30% of yours) and may later test other prices. The shop always shows what the player really pays. To have fixed prices, switch it off per product in Monetization.
 
-What they are worth: a won stage pays about 135 coins at stage 1, 256 at stage 10 and 391 at stage 20. All weapons and the tank cost 8,000 coins together, all boosts 1,260 gems. Everything can be earned by playing (10 gems for each new elite stage).
+## 3. Real purchases are untested
 
-Then open the menu of each product (the three dots), choose Copy Asset ID, and put the six numbers behind `id =` in `src/ReplicatedStorage/Shared/Products.luau`, or simply send them to your developer. The shop shows whatever price you set on Roblox. After the numbers are in: sync, save, publish again. **Do this before the public release**, otherwise new players see a shop that is not open.
+No purchase with real Robux has been made, and that does not block the release. Everything up to Roblox's window and everything after its receipt was tested without spending anything. After the release:
 
-## 3. Buy the smallest pack once
+- When the first sale appears in Monetization, look for messages from that player.
+- If someone paid and got nothing: Roblox keeps repeating an open receipt when the player rejoins, so ask them to rejoin first.
+- To stop sales at once, take the products off sale in Creator Hub. The shop then says "Unavailable"; no new version is needed.
 
-In the published private game, buy one Coin Stack with your own Robux. Check that the coins arrive, leave, join again, and check that they are still there. This is the only proof that real purchases work; until then it has only been tested with simulated receipts.
+A free test you can do yourself: in Studio press Play, open the shop, press a pack and then Buy. The window must say "This is a test purchase. Your account will not be charged."
 
 ## 4. Fill in the store page
 
@@ -63,7 +65,7 @@ Publish settings, Content ratings, Get a rating. Answer what is true in the game
 | Fear | No. The bosses are cartoon toys |
 | Sexuality, bad language, drugs, alcohol, crude humor | No |
 | Gambling, random items for money | No |
-| Digital purchases | Yes, once the products are on sale. No cash, no NFT |
+| Digital purchases | Yes. No cash, no NFT |
 | Players can communicate | Yes, through Roblox's own chat, which can be blocked, reported and is moderated |
 | Location sharing, media sharing, AI chat, user-made content, social hangout | No |
 

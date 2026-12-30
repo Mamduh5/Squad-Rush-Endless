@@ -455,6 +455,44 @@ function T.release(check)
 		if product.id > 0 then on += 1 else fine = fine and Purchases.find(product.id) == nil end
 	end
 	check("the catalog is well formed and products without an id cannot be granted", fine and #packs == 6, `{on} of 6 have an id`)
+	-- The products that exist on Roblox, written down here a second time on purpose: receipts with
+	-- the real ids go through the real catalog, as Main.server does it (no test products).
+	do
+		local SOLD = {
+			{ 3755932253, "coins", 1000 }, { 3755932997, "coins", 3500 }, { 3755933266, "coins", 9000 },
+			{ 3755933721, "gems", 80 }, { 3755933972, "gems", 240 }, { 3755934306, "gems", 600 },
+		}
+		local disk = Profiles.memoryBackend()
+		local one = Profiles.new(disk)
+		local buyer, thanks = one:load(77, 0), 0
+		local real = Purchases.handler(one, function(id) return if id == 77 then buyer else nil end, function() thanks += 1 end)
+		local function slip(i, id) return { PurchaseId = `real{i}`, ProductId = id, PlayerId = 77 } end
+		local right, coins, gems = true, 0, 0
+		for i, sold in SOLD do
+			if sold[2] == "coins" then coins += sold[3] else gems += sold[3] end
+			right = right and real(slip(i, sold[1])) == G and buyer.profile.coins == coins and buyer.profile.gems == gems
+		end
+		check("each real product id adds its own amount and currency", right and coins == 13500 and gems == 920 and thanks == 6, `{buyer.profile.coins} coins, {buyer.profile.gems} gems`)
+		local again = true
+		for i, sold in SOLD do again = again and real(slip(i, sold[1])) == G end
+		check("repeated receipts of the real products add nothing", again and buyer.profile.coins == coins and buyer.profile.gems == gems and thanks == 6)
+		one:release(buyer)
+		local two = Profiles.new(disk)
+		local later = two:load(77, 0)
+		check("the real products are still there after rejoining on another server", later.savable and later.profile.coins == coins and later.profile.gems == gems and #later.profile.receipts == 6)
+		local there, kept = Purchases.handler(two, function() return later end), true
+		for i, sold in SOLD do kept = kept and there(slip(i, sold[1])) == G end
+		check("and the other server recognises their old receipts", kept and later.profile.coins == coins and later.profile.gems == gems)
+		-- Six purchases while saving is down: nothing confirmed, then each counted once.
+		local write, down = disk.UpdateAsync, true
+		disk.UpdateAsync = function() error("outage") end
+		local brief = Purchases.handler({ save = function(_, e) return two:save(e, 0) end }, function() return later end)
+		for i, sold in SOLD do down = down and brief(slip(i + 10, sold[1])) == L end
+		disk.UpdateAsync = write
+		for i, sold in SOLD do down = down and brief(slip(i + 10, sold[1])) == G end
+		local last = Profiles.new(disk):load(77, 0).profile
+		check("a save outage neither loses nor doubles a real product", down and last.coins == 2 * coins and last.gems == 2 * gems and #last.receipts == 12, `{last.coins} coins, {last.gems} gems`)
+	end
 	local W, B, all = Rules.WEAPONS, Rules.BOOST_PRICES, Rules.TANK.price
 	for _, weapon in W do all += weapon.price end
 	check("the shop's notes are true", by.coins1.amount >= W.machinegun.price and by.coins2.amount >= W.sniper.price + Rules.TANK.price and by.coins3.amount >= all and by.gems1.amount >= B[1] and by.gems2.amount >= B[1] + B[2] and by.gems3.amount >= B[1] + B[2] + B[3])

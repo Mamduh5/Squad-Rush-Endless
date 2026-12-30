@@ -68,15 +68,15 @@ Studio sessions use an in-memory profile store, so tests can never touch live da
 
 A playable game is the scripts of a commit plus a model snapshot of the same version.
 
-1. `git checkout <commit or tag>` (`v0.1` prototype, `v0.2` Roblox Experience, `v0.3-rc` Toy Army, `v0.4-rc` Battlefield Evolution, the published one, `v0.5-rc` release candidate), then sync with `false`.
+1. `git checkout <commit or tag>` (`v0.1` prototype, `v0.2` Roblox Experience, `v0.3-rc` Toy Army, `v0.4-rc` Battlefield Evolution, the published one, `v0.5-rc2` release candidate), then sync with `false`.
 2. `python tools/snapshot.py restore v0.5-models` (`v0.4-models`, `v0.3-models`, `v0.2-models`, `v0.1-assets`), then in Edit run `tools/restore.luau` the way the sync script is run, with `true` to replace or `false` to only compare. Delete `tools/restore.luau` afterwards. Without the server: in Studio, insert the `.rbxm` from a file, then move `Toy` (before V0.3: `Assets`) to ReplicatedStorage and `Lobby` to Workspace. Going back to V0.2, also delete `ReplicatedStorage.Toy`.
-3. Save. Roblox also keeps the place's own version history; version 94 is the V0.5 release candidate, 80 the published V0.4, 65 V0.3, 44 V0.2, 25 the V0.1 the owner tested on a phone.
+3. Save. Roblox also keeps the place's own version history; version 96 is the V0.5 release candidate, 80 the published V0.4, 65 V0.3, 44 V0.2, 25 the V0.1 the owner tested on a phone.
 
 New snapshot, in Edit: `SerializationService:SerializeInstancesAsync({ReplicatedStorage.Toy, workspace.Lobby})`, `EncodingService:CompressBuffer(…, Zstd, 19)`, `Base64Encode`, keep the text in `_G.snap`, return it in pieces of 95,000 characters as `S<n>|…|E`, then run `python tools/snapshot.py <name> <folder with the saved pieces> <pieces>`.
 
 ## Monetization
 
-The Robux shop sells six developer products: three coin packs and three gem packs. While an id in `src/ReplicatedStorage/Shared/Products.luau` is 0, that pack says "Not on sale yet" and the server cannot grant it. To switch them on (owner's decision and prices): `store/RELEASE.md`, steps 2 and 3. Then sync with `false`, save, publish. The shop reads prices from Roblox.
+The Robux shop sells six developer products: three coin packs and three gem packs. Their ids are in `src/ReplicatedStorage/Shared/Products.luau`, and a second time in `ServerTest` so that a mix-up is noticed. An id of 0 switches a pack off ("Not on sale yet", never granted). The shop reads prices from Roblox; never write a price into the game, because Roblox changes it by region. Real-money purchases are untested (owner's decision, `PROGRESS.md`).
 
 `QA` preview of the shop with example prices: `qa/README.md`. Never grant coins or gems for Robux anywhere except in `Purchases.handler`. Never reuse an id for a different amount.
 
