@@ -12,6 +12,7 @@ export type Enemy = {
 	id: number, x: number, z: number, hp: number, max: number, bite: number, role: string, speed: number, drift: number,
 	radius: number, boss: boolean, skull: boolean, offset: number, top: number,
 	state: string, clock: number, attacks: number, slams: number, hits: number, chain: number, lanes: { number }, half: number, tell: number, raged: boolean,
+	kind: string, zones: { any }, queue: { any }, struck: boolean, post: number,
 }
 export type Event = { kind: string, [string]: any }
 
@@ -117,6 +118,7 @@ local function addEnemy(self: any, spec: any, z: number)
 		id = spec.id, x = spec.x, z = z, hp = spec.hp, max = spec.hp, bite = spec.bite,
 		radius = spec.radius, boss = spec.boss == true, skull = spec.skull == true, offset = spec.offset or 0, top = z,
 		state = "walk", clock = 0, attacks = 0, slams = 0, hits = 0, chain = 0, lanes = {}, half = 0, tell = 0, raged = false, -- only the boss uses these
+		kind = spec.kind or "", zones = {}, queue = {}, struck = false, post = 0,
 	}
 	table.insert(self.enemies, enemy)
 	return enemy
@@ -125,7 +127,7 @@ end
 -- armor and push belong to whatever hit: the squad's weapon or the tank's shell.
 local function damage(self: any, enemy: Enemy, amount: number, x: number, z: number, armor: number, push: number)
 	if enemy.boss then
-		amount *= armor * (if enemy.state == "stun" then Rules.BOSS.exposed else 1)
+		amount *= armor * (if enemy.state == "stun" then Rules.BOSSES[enemy.kind].exposed else 1)
 	elseif enemy.role == "heavy" then
 		amount *= armor
 	elseif push > 0 then
@@ -382,6 +384,165 @@ local function moveTank(self: any, dt: number)
 	end
 end
 
+-- One attack of the Destroyer or the Automaton: which places are painted when, and when they are hit.
+-- lane: the place reaches from the boss to the squad. from and to: something rolls across it.
+local function compose(self: any, move: string, tell: number): { any }
+	local S = Rules.STRIKES
+	local spec = (S :: any)[move]
+	local x, slot, out = self.x, S.slot, {}
+	local mine = math.clamp(math.floor((x + HALF) / slot), 0, 2) - 1 -- -1, 0 or 1
+	if move == "shell" or move == "hunt" or move == "chase" then
+		for i = 1, spec.count do
+			local at = (i - 1) * (spec.every or 0)
+			table.insert(out, { show = at, land = at + (if i == 1 then tell else math.min(tell, spec.tell)), share = spec.share }) -- aimed when it is painted
+		end
+	elseif move == "bracket" then
+		local other = (mine + 2 + self.rng:int(0, 1)) % 3 - 1
+		for i, place in { mine, other } do
+			table.insert(out, { show = 0, land = tell + (i - 1) * 0.12, x = place * slot, share = spec.share })
+		end
+	elseif move == "creep" then
+		local side = if x > 0.5 then 1 elseif x < -0.5 then -1 else self.rng:sign()
+		for i = 0, 2 do
+			table.insert(out, { show = i * 0.12, land = tell + i * spec.every, x = side * (1 - i) * slot, share = spec.share })
+		end
+	elseif move == "beat" or move == "beats" then
+		local middle = mine == 0
+		for i = 1, spec.count do
+			local at = (i - 1) * (spec.every or 0)
+			for _, place in if middle then { 0 } else { -1, 1 } do
+				table.insert(out, { show = at, land = at + tell, x = place * slot, share = spec.share, lane = true })
+			end
+			middle = not middle
+		end
+	else
+		local side = if x > 0.5 then 1 elseif x < -0.5 then -1 else self.rng:sign()
+		for i = 1, spec.count do
+			local at = (i - 1) * (spec.every or 0)
+			local from, to = side * HALF, -side * S.past
+			table.insert(out, { show = at, land = at + tell, x = (from + to) / 2, half = math.abs(from - to) / 2, from = from, to = to, share = spec.share })
+			side = -side
+		end
+	end
+	return out
+end
+
+local function strike(self: any, e: Enemy, zone: any)
+	if not e.struck then
+		e.struck = true
+		e.hits += 1
+	end
+	zone.caught = true
+	local B = Rules.BOSS
+	lose(self, math.max(1, math.floor(e.bite * zone.share * B.fury[math.min(e.hits, #B.fury)] + 0.5)), self.x, self.z + 1, "boss")
+end
+
+-- The Destroyer and the Automaton. What is painted is exactly what hits, at the moment its fill is complete.
+local function moveMachine(self: any, e: Enemy, dt: number)
+	local K, S, plan = Rules.BOSSES[e.kind], Rules.STRIKES, self.layout.boss
+	e.clock += dt
+	local function enter(state: string)
+		e.state, e.clock = state, 0
+	end
+	if e.state == "walk" then
+		if self.status == "run" then
+			return
+		end
+		local stop = self.z + Rules.BOSS.stand
+		e.z = math.max(stop, e.z - Rules.BOSS.walk * dt)
+		if e.z <= stop then
+			enter("idle")
+			self:emit({ kind = "bossReady", x = e.x, z = e.z })
+		end
+	elseif e.state == "idle" then
+		local goal = if K.post > 0 then e.post else self.x * 0.3
+		e.x += math.clamp(goal - e.x, -K.drift * dt, K.drift * dt)
+		if e.clock >= K.pause or e.slams == 0 then
+			if plan.rage and not e.raged and e.hp < e.max * 0.5 then
+				e.raged = true
+				enter("roar")
+				self:emit({ kind = "bossRage", x = e.x, z = e.z })
+				return
+			end
+			local moves = if e.raged then plan.rage else plan.moves
+			local move = moves[e.attacks % #moves + 1]
+			local tell = math.max(K.quick, (K.tell - 0.04 * e.attacks) * plan.pace)
+			e.attacks += 1
+			e.slams += 1
+			e.chain += 1
+			e.zones, e.queue = {}, compose(self, move, tell)
+			enter("attack")
+			self:emit({ kind = "bossMove", move = move, x = e.x, z = e.z })
+		end
+	elseif e.state == "attack" then
+		while e.queue[1] and e.clock >= e.queue[1].show do
+			local zone = table.remove(e.queue, 1) :: any
+			zone.half = zone.half or S.half
+			zone.x = zone.x or math.clamp(self.x, S.half - HALF, HALF - S.half)
+			table.insert(e.zones, zone)
+			self:emit({ kind = "bossZone", boss = e.kind, x = zone.x, half = zone.half, time = zone.land - e.clock, lane = zone.lane, from = zone.from, to = zone.to, z = e.z })
+		end
+		local open = #e.queue
+		for _, zone in e.zones do
+			if zone.done or e.clock < zone.land then
+				open += if zone.done then 0 else 1
+				continue
+			end
+			local reach = self:halfWidth() * 0.45
+			if zone.from then
+				-- The wheel hits whoever it passes on its way, once.
+				local k = math.min(1, (e.clock - zone.land) / S.roll)
+				local at = zone.from + (zone.to - zone.from) * k
+				if not zone.caught and math.abs(at - self.x) < 1.5 + reach and math.abs(self.x - zone.x) < zone.half + reach then
+					strike(self, e, zone)
+					self:emit({ kind = "bossLand", boss = e.kind, x = self.x, half = zone.half, caught = true, wheel = true, z = e.z })
+				end
+				if k < 1 then
+					open += 1
+				else
+					zone.done = true
+					self:emit({ kind = "bossRolled", x = zone.to, caught = zone.caught == true })
+				end
+			else
+				zone.done = true
+				if math.abs(self.x - zone.x) < zone.half + reach then
+					strike(self, e, zone)
+				end
+				self:emit({ kind = "bossLand", boss = e.kind, x = zone.x, half = zone.half, lane = zone.lane, caught = zone.caught == true, z = e.z })
+				for _, c in self.crates do
+					if zone.lane and c.state == "up" and c.z > self.layout.length and math.abs(c.x - zone.x) < zone.half + c.half * 0.4 then
+						c.state = "crashed"
+						self:emit({ kind = "crateCrash", id = c.id, x = c.x, z = c.z })
+					end
+				end
+			end
+			if self.army <= 0 then
+				return
+			end
+		end
+		if open == 0 then
+			e.zones = {}
+			if e.chain < K.round then
+				enter("idle")
+			else
+				e.tell = if e.struck then K.open else K.clean
+				enter("stun")
+				self:emit({ kind = "bossOpen", boss = e.kind, clean = not e.struck, time = e.tell, x = e.x, z = e.z })
+				e.chain, e.struck = 0, false
+			end
+		end
+	elseif e.state == "roar" then
+		if e.clock >= Rules.BOSS.roar then
+			enter("idle")
+			e.clock = K.pause
+		end
+	elseif e.clock >= e.tell then
+		-- Open for long enough. The Destroyer drives to another place for the next volley.
+		e.post = if e.post > 0 then -K.post elseif e.post < 0 then K.post else (if self.x > 0 then -K.post else K.post)
+		enter("idle")
+	end
+end
+
 local function moveBoss(self: any, e: Enemy, dt: number)
 	local B = Rules.BOSS
 	e.clock += dt
@@ -506,7 +667,7 @@ local function moveEnemies(self: any, dt: number)
 		if alive and self.army > 0 then
 			local ahead = e.z - self.z
 			if e.boss then
-				moveBoss(self, e, dt)
+				if e.kind == "brute" then moveBoss(self, e, dt) else moveMachine(self, e, dt) end
 			else
 				if ahead < Rules.AGGRO then
 					local before = e.z

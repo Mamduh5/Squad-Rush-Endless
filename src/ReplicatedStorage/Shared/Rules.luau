@@ -75,6 +75,50 @@ Rules.RAGE = {
 	{ "double", "wide", "twin" },
 }
 
+-- Three bosses. The Brute's rules are above. The other two attack in strikes: places painted
+-- on the road, each with its own moment. round: attacks in a row before he lies open, whether
+-- they hit or not; open: seconds of that, clean: when nothing hit; exposed: damage taken meanwhile.
+Rules.BOSSES = {
+	brute = { name = "Brute", title = "BRUTE", from = 1, hp = 1, exposed = Rules.BOSS.exposed },
+	-- An artillery tank. Its shells come down where the squad stands, so the squad must keep moving.
+	destroyer = {
+		name = "Destroyer", title = "THE DESTROYER", from = 9, hp = 1, exposed = 1.6,
+		round = 1, open = 1.7, clean = 2.4, pause = 0.7, drift = 7, post = 5, tell = 1.2, quick = 0.85,
+	},
+	-- A giant wind-up robot. He works through a fixed programme until his spring has run down.
+	automaton = {
+		name = "Automaton", title = "THE AUTOMATON", from = 14, hp = 1, exposed = 1.8,
+		round = 2, open = 2.6, clean = 3.2, pause = 0.6, drift = 3, post = 0, tell = 1.2, quick = 0.9,
+	},
+} :: { [string]: any }
+-- shell and hunt: aimed at the squad, one after another. bracket: two of three places at once.
+-- creep: all three, from the squad's side to the other; follow the craters.
+-- beat: the outer lanes and the middle in turn. cog: a cogwheel rolls over most of the road; cogs: and back.
+Rules.STRIKES = {
+	half = 3.6, slot = 8, -- half width of one place; distance between the three places
+	shell = { count = 1, share = 1 }, hunt = { count = 3, share = 0.6, every = 0.72, tell = 0.85 }, chase = { count = 4, share = 0.55, every = 0.66, tell = 0.85 },
+	bracket = { share = 1 }, creep = { share = 0.8, every = 0.62 },
+	beat = { count = 2, share = 0.7, every = 1 }, beats = { count = 4, share = 0.55, every = 0.9 },
+	cog = { count = 1, share = 1 }, cogs = { count = 2, share = 0.7, every = 1.6 },
+	roll = 0.8, past = 2.5, -- seconds the wheel rolls; how far beyond the middle it comes
+}
+Rules.PROGRAMMES = {
+	destroyer = {
+		{ from = 9, moves = { "shell", "bracket" }, tip = "Shells fall on the red circles. Keep moving!" },
+		{ from = 12, moves = { "hunt", "bracket" }, tip = "It fires after you. Never stop in one place!" },
+		{ from = 18, moves = { "creep", "hunt", "bracket" }, tip = "Follow the craters: a place is safe once it was hit!" },
+	},
+	automaton = {
+		{ from = 14, moves = { "cog", "beat" }, tip = "Survive his programme, then shoot while he is wound down!" },
+		{ from = 17, moves = { "beat", "cog", "cog", "beat" }, tip = "The lanes light up in turn. Move with the beat!" },
+		{ from = 20, moves = { "cogs", "beat", "beats", "cog" }, tip = "The cogwheel comes back. Cross behind it!" },
+	},
+} :: { [string]: { any } }
+Rules.FURIES = {
+	destroyer = { { "hunt", "bracket" }, { "creep", "hunt" }, { "chase", "creep", "bracket" } },
+	automaton = { { "beat", "cogs" }, { "beats", "cog" }, { "cogs", "beats" } },
+} :: { [string]: { { string } } }
+
 export type Weapon = {
 	model: string, name: string, blurb: string, detail: string, price: number, order: number,
 	interval: number, barrels: number, pellets: number, spread: number, jitter: number,

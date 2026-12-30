@@ -9,7 +9,8 @@ local Sim = require(script.Parent.Sim)
 local Bot = require(script.Parent.Bot)
 
 local Stage = {}
-Stage.VERSION = 4
+Stage.VERSION = 5
+local SEED = 4 -- battlefields are unchanged since V0.4; version 5 brought two more bosses
 Stage.MAX_RELIEF = 5 -- bounded repair attempts; relief 6 is the fallback layout
 Stage.FALLBACK = 6
 Stage.POLITE = true -- spread validation over many frames; headless checks turn this off
@@ -33,6 +34,17 @@ function Stage.theme(stage: number): (string, number)
 end
 -- New enemies arrive one at a time, each with a stage that shows them alone first.
 Stage.RUNNERS, Stage.HEAVIES = 4, 7
+
+-- Who waits at the end. The first meetings are fixed, each new boss with an easy attack first;
+-- later all three take turns, and the order of the elites shifts.
+local MEET = { [9] = "destroyer", [12] = "destroyer", [14] = "automaton", [15] = "destroyer", [17] = "automaton" }
+local TURN = { "automaton", "brute", "destroyer" }
+function Stage.boss(stage: number): string
+	if stage < 18 then
+		return MEET[stage] or "brute"
+	end
+	return TURN[(stage + math.floor(stage / 15)) % 3 + 1]
+end
 
 local SHAPES = {
 	line = function(rng, n)
@@ -572,7 +584,7 @@ end
 
 function Stage.generate(stage: number, relief: number): any
 	stage = math.clamp(math.floor(stage), 1, Rules.MAX_STAGE)
-	local rng = Rng.new(stage, Stage.VERSION, 20261229 + math.floor(relief / 2) * 7919)
+	local rng = Rng.new(stage, SEED, 20261229 + math.floor(relief / 2) * 7919)
 	local seed = rng:int(1, 2147483646)
 	local c = newContext(stage, relief, rng)
 	c.beats = plan(c)
@@ -588,7 +600,7 @@ function Stage.generate(stage: number, relief: number): any
 
 	local elite = Rules.isElite(stage)
 	local boss: any = {
-		id = 100000, x = 0, boss = true, radius = 3.1,
+		id = 100000, x = 0, boss = true, radius = 3.1, kind = Stage.boss(stage),
 		role = "boss", hp = (if elite then 19 else 17) * math.clamp(c.difficulty, 0.8, 1.2) * unit(c), -- long enough to attack
 		-- One slam costs about a quarter of the squad.
 		bite = math.max(1, math.floor(c.expected * (0.14 + 0.12 * c.difficulty) + 0.5)),
@@ -605,6 +617,20 @@ function Stage.generate(stage: number, relief: number): any
 	local routine = known[pickFrom]
 	boss.moves, boss.tip, boss.pace = routine.moves, routine.tip, if stage < 6 then 1 else rng:range(0.88, 1.08)
 	boss.rage = if stage > 2 then Rules.RAGE[rng:int(1, math.min(#Rules.RAGE, 1 + math.floor(stage / 4)))] else nil
+	if boss.kind ~= "brute" then
+		local own = Rng.new(stage, 5150 + relief)
+		local programmes, furies = {}, Rules.FURIES[boss.kind]
+		for _, p in Rules.PROGRAMMES[boss.kind] do
+			if stage >= p.from then
+				table.insert(programmes, p)
+			end
+		end
+		local p = programmes[if stage < 30 then #programmes else own:int(1, #programmes)]
+		boss.moves, boss.tip = p.moves, p.tip
+		boss.pace = if stage == Rules.BOSSES[boss.kind].from then 1.15 else own:range(0.92, 1.08)
+		boss.rage = if stage == Rules.BOSSES[boss.kind].from then nil else furies[own:int(1, math.min(#furies, 1 + math.floor(stage / 12)))]
+		boss.hp *= Rules.BOSSES[boss.kind].hp
+	end
 	table.insert(c.marks, { z = c.z, power = unit(c) / c.weapon })
 	-- Every arena is set up differently: open, supplies to fight over, a fort of blocks around him,
 	-- or a pair of guards at his side.
@@ -614,6 +640,9 @@ function Stage.generate(stage: number, relief: number): any
 	if stage >= 4 then table.insert(arenas, "fort") end
 	if stage >= 7 then table.insert(arenas, "guards") end
 	local arena = if stage < 3 then arenas[#arenas] else arenas[(stage + math.floor(stage / 5)) % #arenas + 1]
+	if boss.kind ~= "brute" and stage == Rules.BOSSES[boss.kind].from then
+		arena = "open" -- the first meeting is only about him
+	end
 	local calm = c.expected
 	if arena == "supply" then
 		local side = rng:sign()

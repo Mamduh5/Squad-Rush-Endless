@@ -191,6 +191,38 @@ function Bot.decide(self: any): number
 		end
 	end
 
+	-- The other bosses: first out of the place that is hit next, then on.
+	if boss and boss.state == "attack" then
+		if self.seen ~= boss.slams then
+			self.seen = boss.slams
+			self.dodge = self.rng:chance(math.min(0.98, 0.3 + 0.7 * self.skill))
+		end
+		local soon, reach = math.huge, width * 0.45 + 0.4
+		for _, zone in boss.zones do
+			if not zone.done and boss.clock > zone.show + 0.2 + 0.4 * (1 - self.skill) then
+				soon = math.min(soon, zone.land)
+			end
+		end
+		if self.dodge and soon < math.huge then
+			local best, least = x, math.huge
+			for i = -9, 9 do
+				local cost = math.abs(i - x)
+				if math.abs(i) > limit then
+					cost = math.huge
+				end
+				for _, zone in boss.zones do
+					if not zone.done and math.abs(i - zone.x) < zone.half + reach then
+						cost += if zone.land < soon + 0.3 then 1000 else 6 -- better clear of the later ones too
+					end
+				end
+				if cost < least then
+					best, least = i, cost
+				end
+			end
+			return best
+		end
+	end
+
 	-- Do not walk into solid things.
 	local function avoid(cx: number, clear: number)
 		if math.abs(goal - cx) < clear then
