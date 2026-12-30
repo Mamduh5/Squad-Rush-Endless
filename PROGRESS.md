@@ -2,7 +2,7 @@
 
 ## Status
 
-**V0.5, the public release candidate, is published privately as place version 96.** Checked on 2026-12-30: Roblox marks version 96 as published and the experience is PRIVATE. Tag `v0.5-rc2`, branch `v0.5`, models in `models/v0.5-models.rbxm`. The owner played it on a phone the same day: passed. Store page and questionnaire are filled in; the owner reports the rating as Minimal or Mild.
+**V0.5 is public since 2026-12-30.** The owner released it; the public page (checked signed out) shows it with a Play button, rated Mild, "Ages 16+" (Roblox's trial phase), Shooter / PvE Shooter, 12 players per server. Place version 96 was the published one at the last check, just before the release. Tag `v0.5` (same as `v0.5-rc2`), branch `v0.5`, models in `models/v0.5-models.rbxm`. The owner played it on a phone the same day: passed.
 
 - Place `112856657506415`, universe `10796733910`. Restoring: `AGENTS.md`, "Recovery".
 - The owner played V0.4 on a phone on 2026-12-30, wanted to continue, and decided to finish the game with V0.5: two bosses, a Robux shop, separate upgrade places, release preparation. No further version is planned.
@@ -64,4 +64,4 @@ An independent review (visual, gameplay, purchases, then a second reviewer tryin
 
 ## Next
 
-Only owner steps, in the order of `store/RELEASE.md`: release (step 6), then younger players (step 7).
+No development is assigned. For the owner: add thumbnails 2 and 3 (the public page has only the first), play once with a second person, watch the first real sale, and follow `store/RELEASE.md`, step 7, for younger players.

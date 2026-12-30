@@ -5,7 +5,8 @@ Read `GAME.md` for the design and `PROGRESS.md` for the current state. Those thr
 ## Authority
 
 - The real place is `placeId 112856657506415`, `universeId 10796733910`. Check both before editing. Never modify other Studio places.
-- Allowed without asking: routine decisions, edits, tests, local commits, saving this place, private or restricted publication for testing.
+- **The game is public since 2026-12-30: every publication reaches real players and needs the owner's OK.**
+- Allowed without asking: routine decisions, edits, tests, local commits, saving this place.
 - Ask the owner first: public release, pushing Git anywhere, spending money or Robux, new permissions or credentials, untrusted installs, material product changes.
 - Leave the owner's mouse, keyboard and desktop alone. Simulate play with the engine's `VirtualInput`. Computer Use is only for authorized saving or publishing when no tool can do it.
 - `.mcp.json` belongs to the owner. Do not edit or commit it.
