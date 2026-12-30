@@ -444,6 +444,7 @@ local function toLobby()
 	busy = false
 end
 
+local drawResult: (number) -> ()
 -- The squad celebrates (or regroups) on the road while the result is on screen.
 local function toResult()
 	mode = "result"
@@ -459,6 +460,7 @@ local function toResult()
 	Menus.refresh(profile)
 	Menus.show(false, true)
 	Audio.music("battle", 0.16)
+	drawResult(0) -- the scenery just moved: never show one frame of it from the old place
 end
 
 local function begin()
@@ -717,7 +719,7 @@ local function hold(x: number, z: number, dt: number): number
 end
 
 local angle = 0
-local function drawResult(dt: number)
+function drawResult(dt: number)
 	-- A slow look at the squad from the front quarter, above the result sheet.
 	angle += dt
 	local size = math.min(#Units.squad, Rules.MAX_VISIBLE)

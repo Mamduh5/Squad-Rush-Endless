@@ -287,6 +287,9 @@ function Hud.hint(text: string?)
 		Ui.pop(ui.hint)
 	end
 	ui.hint.Visible = text ~= nil and not ui.alarm.Visible -- a shout comes first
+	if not text then
+		ui.hint.Text = "" -- a label shows its last words for one frame when it comes back
+	end
 	ui.hint.Size = UDim2.fromOffset(if ui.tall then 500 elseif ui.boss.Visible then 440 else 600, if ui.boss.Visible then 32 else 40)
 	ui.hint.Position = UDim2.new(0.5, 0, 0, if ui.tall then (if ui.boss.Visible then 146 else 118) else (if ui.boss.Visible then 88 else 70))
 end
@@ -343,7 +346,7 @@ function Hud.refresh(p: any)
 	end
 	if kind then
 		g.name.Text = item.name:upper()
-		set(g, if p.coins >= item.price then item.blurb else `{F(item.price - p.coins)} to go`, item.price)
+		set(g, if p.coins >= item.price then "Buy it now!" else `{F(item.price - p.coins)} to go`, item.price)
 	else
 		g.name.Text = "ARMORY"
 		set(g, "All yours!", nil, "COMPLETE")
