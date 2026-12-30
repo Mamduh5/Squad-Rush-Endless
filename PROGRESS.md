@@ -2,11 +2,11 @@
 
 ## Status
 
-**V0.4, "Battlefield Evolution", is published privately as place version 80.** Checked on 2026-12-30: Roblox marks version 80 as published, the experience is still PRIVATE, and the scripts in the open place are identical to tag `v0.4-rc`. Branch `v0.4`, models in `models/v0.4-models.rbxm`. The owner's phone test is pending.
+**V0.4, "Battlefield Evolution", is published privately as place version 80.** Checked on 2026-12-30: Roblox marks version 80 as published, the experience is still PRIVATE, and the scripts in the open place are identical to tag `v0.4-rc`. Branch `v0.4`, models in `models/v0.4-models.rbxm`. **The owner played it on a phone on 2026-12-30 and wanted to continue**, the first version of which they said so. They gave no details (stage reached, sound, smoothness, difficulty).
 
 - Place `112856657506415`, universe `10796733910`. Restoring: `AGENTS.md`, "Recovery".
 - Why V0.4: the owner played V0.3 on a phone on 2026-12-30. It worked, but **they still did not feel motivated to continue**. They rejected power cards and asked for better battlefields, encounters, army and combat.
-- Whether V0.4 changes that is unknown until a person plays it. All play so far was by bots.
+- V0.4 changed that for the owner. Whether it does for new players is unknown: nobody else has played it.
 
 ## What V0.4 changed
 
@@ -45,12 +45,12 @@ Footage: `build/footage/` (not in Git), four stages with sound.
 
 ## Known limitations
 
-- **Sound was only measured (no clipping), never heard.** The owner has to judge it.
+- Sound was only measured (no clipping) by the developer; the owner played with it but did not comment.
 - Owners of Shotgun and tank are still safe between stages 9 and 24: about 7% of the army lost on the road, and standing still wins every second stage.
 - Without buying weapons the game becomes a wall from about stage 25 (up to 14 tries).
 - After stage 15 the three battlefields repeat in other light; after stage 41 every weapon is owned.
 - Sideways, fights are smaller on the screen than upright.
-- Frame rate in a full window is about the same as V0.3, not better. No real phone has run V0.4 yet.
+- Frame rate in a full window is about the same as V0.3, not better. On the owner's phone V0.4 ran; its frame rate was not measured.
 - Saves keep their format (schema 3). The generator is version 4, so known stages have new layouts.
 - Going back to V0.2 is no longer possible without locking out saves of V0.3 and later.
 - When a player's device draws only a few frames a second, others may see that avatar some studs short of where it stopped, until it moves again.
@@ -71,4 +71,4 @@ Footage: `build/footage/` (not in Git), four stages with sound.
 
 ## Next
 
-Owner: play V0.4 on a phone and note after which stage the wish to continue ends. Later: gem products and prices, a session with a second person.
+Owner: choose the next improvement; nothing is assigned yet. Suggested: make stages 9 to 24 less safe for owners of Shotgun and tank, then let a few new players try it. Later: gem products and prices, a session with a second person.
