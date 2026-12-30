@@ -2,7 +2,7 @@
 
 ## Status
 
-**V0.5, the public release candidate, is published privately as place version 96.** Checked on 2026-12-30: Roblox marks version 96 as published and the experience is PRIVATE. Tag `v0.5-rc2`, branch `v0.5`, models in `models/v0.5-models.rbxm`. The owner's phone test is pending.
+**V0.5, the public release candidate, is published privately as place version 96.** Checked on 2026-12-30: Roblox marks version 96 as published and the experience is PRIVATE. Tag `v0.5-rc2`, branch `v0.5`, models in `models/v0.5-models.rbxm`. The owner played it on a phone the same day: passed.
 
 - Place `112856657506415`, universe `10796733910`. Restoring: `AGENTS.md`, "Recovery".
 - The owner played V0.4 on a phone on 2026-12-30, wanted to continue, and decided to finish the game with V0.5: two bosses, a Robux shop, separate upgrade places, release preparation. No further version is planned.
@@ -39,7 +39,7 @@ An independent review (visual, gameplay, purchases, then a second reviewer tryin
 ## Known limitations
 
 - **Real-money purchases are UNTESTED.** The owner has no Robux and decided on 2026-12-30 that this does not block publication. The first real purchase will be a player's.
-- Two real players in the published game are not confirmed yet. V0.5 has not run on a real phone.
+- Two real players in the published game are not confirmed yet.
 - A squad with a tank that stops steering still wins 44 to 68% of its stages (V0.4: 8 to 50%); a Shotgun squad without the tank always loses.
 - In a simulated Full HD window Studio managed only about 13 fps on the busy test computer. Not measured in the real Roblox client.
 - Sound was never heard by the developer.
@@ -63,4 +63,4 @@ An independent review (visual, gameplay, purchases, then a second reviewer tryin
 
 ## Next
 
-Only owner steps, in the order of `store/RELEASE.md`: play V0.5 on a phone, fill in the store page and questionnaire, release.
+Only owner steps, in the order of `store/RELEASE.md`: fill in the store page and questionnaire, release.
