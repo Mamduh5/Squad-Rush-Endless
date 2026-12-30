@@ -39,7 +39,7 @@ A free test you can do yourself: in Studio press Play, open the shop, press a pa
 > - Grow your squad with gates and crates
 > - Race through a bedroom, a study desk and a toy railway
 > - Dodge three bosses: the Brute, the Destroyer tank and the wind-up Automaton
-> - Unlock five toy blasters and your own support tank
+> - Collect five toy blasters and your own support tank
 > - Upgrade your army and climb the Top 100
 > - Meet other players in the Toy Army headquarters
 >
@@ -86,7 +86,7 @@ The game is made for it: toys, no blood, no gambling, nothing scary. Roblox open
 
 1. Your account is verified: an ID if you are 18 or older, a face scan if you are younger.
 2. 2-Step Verification is on.
-3. **Either** Roblox Plus or Premium has been active for two months in a row, **or** you pay the refundable publishing fee of 1,000 Robux for this game (Audience, Reach). Roblox returns it when the game keeps enough engaged players without moderation problems. Which one is your decision.
+3. This one costs money or Robux. **Either** Roblox Plus or Premium has been active for two months in a row, **or** you pay the refundable publishing fee of 1,000 Robux for this game (Audience, Reach). Roblox returns it when the game keeps enough engaged players without moderation problems. Which one is your decision.
 4. The questionnaire of step 5 is complete, with the result Minimal, Mild or Moderate. Accounts from 5 to 8 only see Minimal and Mild.
 5. In the trial phase 100 different age-checked players of 16 and over, whom Roblox counts as highly engaged, have played within 60 days, and Roblox's safety review is passed.
 
