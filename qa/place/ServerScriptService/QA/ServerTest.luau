@@ -138,6 +138,7 @@ function T.checks()
 	check("a failed save is kept and retried", not during and e4.dirty and fp:save(e4, 0) and flaky.data.User_4:find('"coins":88') ~= nil)
 	T.more(check)
 	T.toys(check)
+	T.release(check)
 	table.insert(out, `{#out - failed} passed, {failed} failed`)
 	return table.concat(out, "\n")
 end
@@ -158,7 +159,7 @@ function T.more(check)
 	check("it saves in the new format without loss", server:save(entry, 0) and Profiles.new(store):load(7, 0).profile.coins == 820 and store.data.User_7:find('"v":3') ~= nil)
 
 	-- Receipts. Product 11 exists only in this test.
-	local products = { { key = "t", name = "Test", gems = 80, id = 11 } }
+	local products = { { key = "t", name = "Test", currency = "gems", amount = 80, id = 11 } }
 	local online = { [7] = entry }
 	local handle = Purchases.handler(server, function(id) return online[id] end, nil, products)
 	local G, L = Enum.ProductPurchaseDecision.PurchaseGranted, Enum.ProductPurchaseDecision.NotProcessedYet
@@ -386,7 +387,7 @@ function T.toys(check)
 	local ends = true
 	for _, routine in { Rules.ROUTINES, Rules.ELITE_ROUTINES } do
 		for _, kind in routine do
-			local l = Stage.generate(30, 0)
+			local l = Stage.generate(32, 0) -- a stage of the Brute
 			l.enemies, l.rows, l.crates, l.hazards, l.length, l.boss.moves = {}, {}, {}, {}, 1, kind.moves
 			local still = Sim.new({ layout = l, army = 40, ratio = 0.001, weapon = "rifle" })
 			while still.status == "run" or still.status == "boss" do still:step(0) end
@@ -400,6 +401,94 @@ function T.toys(check)
 		end
 	end
 	check("every Brute routine punishes standing still and can be dodged", ends)
+end
+
+-- V0.5: coin packs, the catalog, V0.4 saves, the Destroyer and the Automaton.
+function T.release(check)
+	local clock = { now = 100 }
+	local function tick() return clock.now end
+	local store = Profiles.memoryBackend()
+	store.data.User_41 = '{"v":3,"rev":51,"stage":16,"best":15,"coins":1200,"army":9,"damage":14,"weapons":{"rifle":true,"shotgun":true,"sniper":true},"weapon":"sniper","gen":3,"tank":true,"gems":30,"boosts":{"damage":1},"receipts":["r1"],"nonce":4}'
+	local server = Profiles.new(store)
+	local entry = server:load(41, 0)
+	local p = entry.profile
+	check("a V0.4 save loads complete", entry.savable and p.stage == 16 and p.best == 15 and p.coins == 1200 and p.army == 9 and p.damage == 14 and p.weapon == "sniper" and p.tank == true and p.gems == 30 and p.boosts.damage == 1 and #p.receipts == 1)
+
+	local products = {
+		{ key = "c", currency = "coins", amount = 1000, id = 21 }, { key = "g", currency = "gems", amount = 80, id = 22 },
+		{ key = "x", currency = "stage", amount = 50, id = 23 }, { key = "y", currency = "coins", amount = -5, id = 24 },
+	}
+	local told = {}
+	local handle = Purchases.handler(server, function(id) return if id == 41 then entry else nil end, function(_, product) table.insert(told, product.key) end, products)
+	local G, L = Enum.ProductPurchaseDecision.PurchaseGranted, Enum.ProductPurchaseDecision.NotProcessedYet
+	local function receipt(id, product) return { PurchaseId = id, ProductId = product, PlayerId = 41 } end
+	check("a coin pack adds coins only", handle(receipt("k1", 21)) == G and p.coins == 2200 and p.gems == 30)
+	check("a gem pack adds gems only", handle(receipt("k2", 22)) == G and p.coins == 2200 and p.gems == 110)
+	check("both are granted once and reported once", handle(receipt("k1", 21)) == G and handle(receipt("k2", 22)) == G and p.coins == 2200 and p.gems == 110 and #told == 2)
+	check("two purchases of one pack both count", handle(receipt("k3", 21)) == G and p.coins == 3200)
+	check("a pack of anything but coins or gems is never granted", handle(receipt("k4", 23)) == L and handle(receipt("k5", 24)) == L and p.stage == 16 and p.coins == 3200)
+	local back = Profiles.new(store):load(41, 0).profile
+	check("bought coins and gems are saved with their receipts", back.coins == 3200 and back.gems == 110 and #back.receipts == 4 and back.stage == 16)
+
+	-- The catalog in the game.
+	local packs, keys, ids, fine, on = require(Shared.Products), {}, {}, true, 0
+	local by = {}
+	for _, product in packs do
+		by[product.key] = product
+		fine = fine and not keys[product.key] and (product.id == 0 or not ids[product.id]) and (product.currency == "coins" or product.currency == "gems") and product.amount > 0
+		keys[product.key], ids[product.id] = true, true
+		if product.id > 0 then on += 1 else fine = fine and Purchases.find(product.id) == nil end
+	end
+	check("the catalog is well formed and products without an id cannot be granted", fine and #packs == 6, `{on} of 6 have an id`)
+	local W, B, all = Rules.WEAPONS, Rules.BOOST_PRICES, Rules.TANK.price
+	for _, weapon in W do all += weapon.price end
+	check("the shop's notes are true", by.coins1.amount >= W.machinegun.price and by.coins2.amount >= W.sniper.price + Rules.TANK.price and by.coins3.amount >= all and by.gems1.amount >= B[1] and by.gems2.amount >= B[1] + B[2] and by.gems3.amount >= B[1] + B[2] + B[3])
+
+	-- Every programme of the two new bosses, alone in an empty stage.
+	for _, kind in { "destroyer", "automaton" } do
+		local stage = 24
+		while Stage.boss(stage) ~= kind do stage += 1 end
+		local still, dodged, clean, worst = true, true, true, 0
+		local lists = {}
+		for _, one in Rules.PROGRAMMES[kind] do table.insert(lists, one.moves) end
+		for _, moves in Rules.FURIES[kind] do table.insert(lists, moves) end
+		for _, moves in lists do
+			local l = Stage.generate(stage, 0)
+			l.enemies, l.rows, l.crates, l.hazards, l.length, l.boss.moves = {}, {}, {}, {}, 1, moves
+			local idle = Sim.new({ layout = l, army = 40, ratio = 0.001, weapon = "rifle" })
+			while idle.status == "run" or idle.status == "boss" do idle:step(0) end
+			still = still and idle.status == "lose" and idle.bossTime < 60
+			local good = Sim.new({ layout = l, army = math.floor(l.expected), ratio = 1.4, weapon = "rifle" })
+			local bot, hit = Bot.new(good, 5, 1), 0
+			good.events = {}
+			while good.status == "run" or good.status == "boss" do good:step(bot:goal()) end
+			for _, e in good.events do if e.kind == "bossLand" and e.caught then hit += 1 end end
+			worst = math.max(worst, hit)
+			dodged = dodged and good.status == "win" and hit <= 1
+			good.events = {}
+			local army = good.army
+			for _ = 1, 300 do good:step(0) end
+			clean = clean and #good.events == 0 and good.army == army and good.bossEntity.hp <= 0
+			task.wait()
+		end
+		check(`every {kind} programme punishes standing still and can be dodged`, still and dodged, `{#lists} programmes, worst {worst} hits`)
+		check(`a defeated {kind} never attacks again`, clean)
+	end
+
+	-- Whole stages with the new bosses, replayed by the server.
+	local agree, wins, seen = true, 0, {}
+	for _, stage in { 9, 12, 14, 15, 17, 20 } do
+		local e = Profiles.new(Profiles.memoryBackend()):load(50 + stage, 0)
+		e.profile.stage, e.profile.best, e.profile.damage, e.profile.army, e.profile.tank = stage, stage - 1, stage + 3, stage, true
+		local s, result = Session.new(e, tick), nil
+		s.onResult = function(r) result = r end
+		local sim = T.play(s, s:start(), clock, 1, stage)
+		agree = agree and result ~= nil and result.win == (sim.status == "win") and result.army == sim.army and result.kills == sim.kills
+		if result and result.win then wins += 1 end
+		seen[Stage.boss(stage)] = true
+		task.wait()
+	end
+	check("client and server agree on stages with the new bosses", agree and seen.destroyer and seen.automaton, `{wins} of 6 won`)
 end
 
 return T
