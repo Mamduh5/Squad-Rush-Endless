@@ -50,8 +50,8 @@ A free test you can do yourself: in Studio press Play, open the shop, press a pa
 - **Genre:** Shooter, PvE Shooter. It can only be changed every 30 days.
 - **Icon:** `icon.png` (Configure, Places, the start place, Icon).
 - **Thumbnails** (same place, Thumbnails), in this order: `thumbnail-1.jpg` Automaton, `thumbnail-2.jpg` Destroyer, `thumbnail-3.jpg` gates. They are unedited pictures of the real game. Your avatar is in them, seen from behind.
-- **Devices:** phone, tablet, computer. Switch **VR off**: it is on now and the game was never tested in VR. Console is off; leave it.
-- **Voice chat:** on at the moment. The game does not need it; I suggest switching it off, which also suits younger players.
+- **Devices:** phone, tablet and computer. VR (never tested) and console are off. Done on 2026-12-30.
+- **Voice chat:** off, the game does not need it. Done on 2026-12-30. To change it: Studio, File, Experience Settings, Communication.
 
 ## 5. Content questionnaire
 
