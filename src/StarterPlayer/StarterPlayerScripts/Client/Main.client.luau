@@ -157,6 +157,12 @@ local function countKill(x: number, z: number)
 		Audio.play("streak", 0.15, 1 + math.min(0.6, streak / 60))
 	end
 end
+local function leaderZ(): number
+	-- The same distance as in the rules, but the tank's room opens up gradually.
+	local n = #Units.squad
+	return Rules.lead(n, false) + (Rules.lead(n, true) - Rules.lead(n, false)) * Units.escort
+end
+
 local function handle(e: any, root: CFrame)
 	local kind = e.kind
 	if kind == "shoot" then
@@ -324,9 +330,46 @@ local function handle(e: any, root: CFrame)
 			Hud.shout('DODGED!\n<font size="21" color="#FFFFFF">Brute stunned: extra damage</font>', rgb(255, 214, 70), 1.3)
 			Audio.play("gateGood")
 		end
+	elseif kind == "bossMove" then
+		-- One cue per attack, so the ear learns them: a fired gun, a ratchet, a rolling wheel.
+		if e.move:find("^beat") then
+			Audio.play("ratchet")
+		elseif e.move:find("^cog") then
+			Audio.play("wheel")
+		end
+	elseif kind == "bossZone" then
+		local muzzle = if not e.lane and not e.from then Units.bossShot(sim.bossEntity.id) else nil
+		Effects.zone(e, sim.z, leaderZ(), muzzle)
+		if muzzle then
+			Audio.play("cannon", 0.05)
+			Effects.bump(0.5)
+		else
+			Audio.play("warn", 0.1)
+		end
+		if math.abs(sim.x - e.x) < e.half + sim:halfWidth() * 0.45 then
+			Hud.shout("MOVE!", rgb(255, 92, 80), 0.5)
+		end
+	elseif kind == "bossLand" then
+		Effects.land(e, sim.z, leaderZ())
+		Effects.bump(if e.wheel then 0.6 else 1.1)
+		Audio.play(if e.wheel then "wall" elseif e.lane then "mallet" else "shellHit", 0.05)
+		if e.caught then
+			Hud.shout("HIT!", rgb(255, 92, 80), 0.7)
+		end
+	elseif kind == "bossRolled" then
+		Audio.play("clang")
+	elseif kind == "bossOpen" then
+		local words = if e.boss == "destroyer" then "Reloading: hit the open engine" else "He is wound down: extra damage"
+		Hud.shout((if e.clean then "DODGED!" else "NOW!") .. `\n<font size="21" color="#FFFFFF">{words}</font>`, rgb(255, 214, 70), 1.3)
+		Audio.play(if e.boss == "destroyer" then "hatch" else "unwind")
+		if e.clean then
+			Audio.play("gateGood")
+		end
 	elseif kind == "win" then
+		Effects.calm()
 		Audio.play("win")
 	elseif kind == "lose" then
+		Effects.calm()
 		Audio.play("lose")
 	end
 end
@@ -634,12 +677,6 @@ local function hints()
 end
 
 -------------------------------------------------------------------------- frame
-local function leaderZ(): number
-	-- The same distance as in the rules, but the tank's room opens up gradually.
-	local n = #Units.squad
-	return Rules.lead(n, false) + (Rules.lead(n, true) - Rules.lead(n, false)) * Units.escort
-end
-
 local function drawCamera(x: number, z: number, dt: number)
 	depth += (math.max(0, leaderZ() - 6) - depth) * (1 - math.exp(-3 * dt))
 	local shake = Effects.shake ^ 2 * 0.5
@@ -743,7 +780,7 @@ local function drawStage(dt: number)
 	local lost = sim.status == "lose"
 	Leader.draw(C(x, 0, -z) * C(0, 0, -leaderZ()) * CFrame.Angles(0, 0, -lean), if lost then "down" else stance, if lost then over else 0)
 	Units.drawTank(root, slow, sim.status == "run" and mode == "play", clock, if clock - aimed < 1.4 then tankAim else 0)
-	Units.drawEnemies(sim.enemies, 1 - late / TICK, slow, clock, sim.z)
+	Units.drawEnemies(sim.enemies, 1 - late / TICK, slow, clock, sim.z, x)
 	Units.drawFalling(slow)
 	debug.profileend()
 	debug.profilebegin("SR effects")

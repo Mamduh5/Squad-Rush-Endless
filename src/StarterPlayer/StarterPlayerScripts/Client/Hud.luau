@@ -31,9 +31,12 @@ local function buildPlay()
 	local bar, fill
 	bar, fill = Ui.bar(top, { Position = UDim2.fromOffset(0, 32), Size = UDim2.new(1, 0, 0, 15) }, Ui.BLUE)
 	ui.progress, ui.road = fill, bar
-	-- A soldier marches along the bar toward the Brute waiting at its end.
+	-- A soldier marches along the bar toward the boss waiting at its end.
 	ui.marcher = Ui.icon(bar, "Helmet", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.03, 0.4), Size = UDim2.fromOffset(40, 40), ZIndex = 3 })
-	Ui.icon(bar, "Brute", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.93, 0.4), Size = UDim2.fromOffset(44, 44), ZIndex = 2 })
+	ui.foes = {}
+	for kind, one in Rules.BOSSES do
+		ui.foes[kind] = Ui.icon(bar, one.name, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.93, 0.4), Size = UDim2.fromOffset(44, 44), ZIndex = 2, Visible = false })
+	end
 
 	-- Where the player's own tank will join: a promise on the road ahead.
 	ui.tankMark = Ui.icon(bar, "Tank", { Name = "TankMark", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.2, 0.35), Size = UDim2.fromOffset(42, 42), ZIndex = 2, Visible = false })
@@ -216,7 +219,11 @@ function Hud.showPlay(run: any, layout: any, coinBoost: number)
 	ui.stageText.TextColor3 = if elite then Ui.GOLD else Ui.WHITE
 	ui.streak.Visible = false
 	ui.boss.Visible, ui.hint.Visible, ui.alarm.Visible, ui.road.Visible = false, false, false, true
-	ui.bossName.Text = if elite then "ELITE BRUTE" else "BRUTE"
+	local boss = Rules.BOSSES[layout.boss.kind]
+	ui.bossName.Text = if elite then `ELITE {boss.name:upper()}` else boss.title
+	for kind, icon in ui.foes do
+		icon.Visible = kind == layout.boss.kind
+	end
 	ui.count.pill.Visible = true
 	for name, icon in ui.guns do
 		icon.Visible = name == run.weapon
@@ -364,7 +371,7 @@ function Hud.showResult(p: any, outcome: any)
 		then (if outcome.record then `<font color="#7CF08E">New best: stage {F(outcome.stage)}!</font>   ` else "") .. `{F(outcome.army)} soldiers made it`
 		else `You reached {math.floor(outcome.progress * 100)}% of stage {F(outcome.stage)}. ` .. (if p.damage < Rules.expectedDamageLevel(p.stage) then "More damage would help!" elseif outcome.progress > 0.8 then "So close!" else "Try another route.")
 	local lines = {
-		{ outcome.loot, "Enemies" }, { outcome.bonus, "Brute bonus" },
+		{ outcome.loot, "Enemies" }, { outcome.bonus, "Boss bonus" },
 		{ outcome.coins - outcome.loot - outcome.bonus, "Coin Magnet" }, { outcome.gems, "Gems" },
 	}
 	local shown = 0

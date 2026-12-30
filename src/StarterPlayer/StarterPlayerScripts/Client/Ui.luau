@@ -113,6 +113,8 @@ local GROUPS: { [string]: any } = {
 	Trophy = { pieces = SOLDIER, turn = math.rad(207), middle = 1.75, reach = 1.8 },
 	Helmet = { pieces = { "SoldierBody" }, turn = math.rad(200), middle = 2.72, reach = 0.92 },
 	Brute = { pieces = { "BruteBody" }, turn = math.rad(190), middle = 2.86, reach = 0.98 },
+	Destroyer = { pieces = { "DestroyerHull", "DestroyerJaw", "DestroyerTurret", "DestroyerGun" }, turn = math.rad(200), middle = 2.2, reach = 3 },
+	Automaton = { pieces = { "AutomatonHead" }, turn = math.rad(195), middle = 4.4, reach = 1.25 },
 	Tank = { pieces = { "TankHull", "TankTurret", "TankGun" }, turn = math.rad(222), middle = 1.9, reach = 3.4 },
 }
 

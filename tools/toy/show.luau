@@ -22,6 +22,20 @@ end
 put({ "GruntBody", "GruntArmL", "GruntArmR", "GruntLegL", "GruntLegR" }, C(6, 0, -600) * A(0, math.pi - 0.4, 0), 1.06)
 put({ "GruntBody", "GruntArmL", "GruntArmR", "GruntLegL", "GruntLegR" }, C(9, 0, -600) * A(0, math.pi + 0.5, 0), 1.06)
 put({ "BruteBody", "BruteArmL", "BruteArmR", "BruteLegL", "BruteLegR", "BruteCrown" }, C(18, 0, -604) * A(0, math.pi - 0.35, 0), 3)
+local function boss(at, automaton)
+	if automaton then
+		put({ "AutomatonBody", "AutomatonHead", "AutomatonArmL", "AutomatonArmR", "AutomatonLegL", "AutomatonLegR" }, at, 3)
+		put({ "BruteKey" }, at * C(0, 2.7 * 3, 1.1 * 3) * A(0.5, 0, 0), 3)
+		put({ "Cog" }, at * C(0, 2.5 * 3, -0.86 * 3), 0.66 * 3)
+	else
+		put({ "DestroyerHull", "DestroyerTurret", "DestroyerGun", "DestroyerJaw" }, at, 3)
+		put({ "BruteKey" }, at * C(0, 1.8 * 3, 2.3 * 3) * A(0.3, 0, 0), 3)
+	end
+end
+if T:FindFirstChild("DestroyerHull") then
+	boss(C(38, 0, -604) * A(0, math.pi - 0.5, 0)) boss(C(56, 0, -604) * A(0, math.pi + 0.5, 0), true)
+	put({ "Cog" }, C(66, 3.5, -596), 3.5) put({ "Shell" }, C(47, 2, -592) * A(0, 1.2, 0), 1.6)
+end
 put({ "BruteKey" }, C(18, 0, -604) * A(0, math.pi - 0.35, 0) * C(0, 2.1 * 3, 0.75 * 3) * A(0.5, 0, 0), 3)
 put({ "TankHull", "TankTurret", "TankGun" }, C(-20, 0, -602) * A(0, math.pi - 0.55, 0))
 for i, turnBy in { math.pi - 0.45, math.pi + 0.6 } do

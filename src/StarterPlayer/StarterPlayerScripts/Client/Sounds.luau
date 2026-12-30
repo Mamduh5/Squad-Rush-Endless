@@ -41,6 +41,16 @@ return {
 		roar = { id = 9113980480, volume = 0.7, voices = 1, speed = 0.75 },
 		stomp = { id = 9113524242, volume = 0.6, voices = 2, speed = 0.8 },
 		bossDown = { id = 9120705982, volume = 0.6, voices = 1 },
+		-- the Destroyer
+		cannon = { id = 9117399569, volume = 0.6, voices = 3, speed = 0.5, vary = 0.05, also = { { "thump", 0 } } },
+		hatch = { id = 9117180053, volume = 0.5, voices = 1, to = 1.2 }, -- an oven door
+		-- the Automaton
+		ratchet = { id = 9118199231, volume = 0.7, voices = 1, vary = 0.03, to = 1.6 }, -- a robot's arm
+		mallet = { id = 9116502840, volume = 0.5, voices = 3, speed = 1.15, vary = 0.06, to = 1.1, also = { { "zap", 0 } } }, -- a steel drum
+		zap = { id = 9116279339, volume = 0.45, voices = 3, vary = 0.08 },
+		wheel = { id = 9119077661, volume = 0.6, voices = 1, speed = 1.3, vary = 0, to = 2.6 }, -- a ship's wheel
+		clang = { id = 9116684884, volume = 0.45, voices = 2, speed = 0.9, to = 1.2 },
+		unwind = { id = 9117612318, volume = 0.8, voices = 1, speed = 0.6, vary = 0, also = { { "engine", 0.1 } } },
 		win = { id = 9126073011, volume = 0.5, voices = 1 },
 		lose = { id = 9117969717, volume = 0.5, voices = 1, speed = 0.5 },
 	},

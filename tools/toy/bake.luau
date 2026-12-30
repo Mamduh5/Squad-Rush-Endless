@@ -24,6 +24,13 @@ for _, s in { -1, 1 } do
 	end end
 end
 for _, n in { "GruntBody", "RunnerBody", "HeavyBody", "BruteBody", "BruteKey", "BruteCrown", "TankHull", "TankTurret", "TankGun" } do job(n, U[n], SHINE) end
+local M = load("bosses")(Kit)
+for _, n in { "DestroyerHull", "DestroyerJaw", "DestroyerTurret", "DestroyerGun", "Shell", "AutomatonBody", "AutomatonHead" } do job(n, M[n], SHINE) end
+for _, l in { "Arm", "Leg" } do
+	job("Automaton" .. l .. "L", function(b) M["Automaton" .. l](b, -1) end, SHINE)
+	job("Automaton" .. l .. "R", function(b) M["Automaton" .. l](b, 1) end, SHINE)
+end
+job("Cog", M.Cog, { reach = 0.3, dark = 0.5, reflect = 0.05 })
 local T = load("things")(Kit, Guns)
 local K = T.COLORS
 local SOFT = { reach = 2.6, dark = 0.6, reflect = 0.02 }

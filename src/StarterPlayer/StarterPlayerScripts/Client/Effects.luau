@@ -186,8 +186,238 @@ local function makeDanger()
 	end
 end
 
-function Effects.warn(lanes: { number }, half: number, seconds: number, bossZ: number, squadZ: number)
-	danger = { lanes = lanes, half = half, seconds = seconds, time = 0, near = squadZ - 9, far = bossZ - 4 }
+-- The other bosses' attacks. Each place counts its own time down and fills up; when it is full it
+-- is hit. Round for a shell, a lane for a mallet blow, a band across the road for the wheel.
+local zones: { any } = {}
+local shells: { any } = {}
+local craters: { any } = {}
+local bolts: { any } = {}
+local wheels: { any } = {}
+local nextShell, nextCrater, nextWheel = 1, 1, 1
+local FLAT = CFrame.Angles(0, 0, math.pi / 2)
+local WHEEL = 3.5 -- its radius
+
+local function disc(color: Color3): Part
+	local p = flat(color, Enum.Material.SmoothPlastic)
+	p.Shape = Enum.PartType.Cylinder
+	return p
+end
+
+local function makeZones()
+	local toys = game.ReplicatedStorage:WaitForChild("Toy")
+	local function toy(name: string, scale: number): MeshPart
+		local p = toys:WaitForChild(name):Clone()
+		p.Size *= scale
+		p.CastShadow, p.CFrame, p.Parent = false, HIDDEN, folder
+		return p
+	end
+	for i = 1, 7 do
+		local z = { time = 9, seconds = 0, edge = disc(rgb(255, 235, 120)), back = disc(rgb(176, 26, 34)), fill = disc(rgb(255, 72, 40)), box = flat(rgb(255, 60, 50), Enum.Material.Neon), full = flat(rgb(255, 44, 30), Enum.Material.Neon), left = flat(rgb(255, 235, 120), Enum.Material.Neon), right = flat(rgb(255, 235, 120), Enum.Material.Neon) }
+		z.fill.Material, z.box.Transparency, z.full.Transparency = Enum.Material.Neon, 0.7, 0.4
+		zones[i] = z
+	end
+	for i = 1, 5 do
+		shells[i] = { part = toy("Shell", 2.1), time = 9 }
+		craters[i] = { part = disc(rgb(58, 44, 46)), rim = disc(rgb(255, 150, 50)), time = 9 }
+	end
+	for i = 1, 2 do
+		wheels[i] = { part = toy("Cog", WHEEL), time = 9 }
+	end
+	for i = 1, 20 do
+		bolts[i] = { part = flat(rgb(150, 236, 255), Enum.Material.Neon), time = 9 }
+	end
+end
+
+local function hideZone(z: any)
+	z.time, z.seconds = 9, 0
+	for _, key in { "edge", "back", "fill", "box", "full", "left", "right" } do
+		z[key].CFrame = HIDDEN
+		if z[key].Name == "Danger" then
+			z[key].Name = "Part"
+		end
+	end
+end
+
+-- e: the simulation's event. at: how far ahead of the squad's centre its first rank stands.
+function Effects.zone(e: any, squadZ: number, at: number, muzzle: Vector3?)
+	local z = nil
+	for _, one in zones do
+		if one.time >= one.seconds then
+			z = one
+			break
+		end
+	end
+	if not z then
+		return
+	end
+	hideZone(z)
+	z.time, z.seconds, z.x, z.half, z.lane, z.from, z.to = 0, e.time, e.x, e.half, e.lane, e.from, e.to
+	if e.lane then
+		z.near, z.far = squadZ - 9, e.z - 4
+	elseif e.from then
+		z.near, z.far = squadZ - 5, squadZ + at + 7
+		local w = wheels[nextWheel]
+		nextWheel = nextWheel % #wheels + 1
+		w.time, w.wait, w.from, w.to, w.z, w.side = 0, e.time, e.from, e.to, squadZ + at * 0.6, if e.from < e.to then 1 else -1
+	else
+		z.middle = squadZ + at + 1.4 -- its front half shows ahead of the first rank
+		z.near, z.far = z.middle - e.half, z.middle + e.half
+		if muzzle then
+			local s = shells[nextShell]
+			nextShell = nextShell % #shells + 1
+			s.from, s.to, s.time, s.seconds = muzzle, V(e.x, 0.6, -z.middle), 0, e.time
+			emit(blast, muzzle, 6)
+			emit(puff, muzzle, 10)
+		end
+	end
+	local main = if e.lane or e.from then z.box else z.back
+	main.Name = "Danger"
+	main:SetAttribute("Seconds", e.time) -- read by the automatic player, which only knows what is drawn
+	main:SetAttribute("Since", os.clock())
+end
+
+function Effects.land(e: any, squadZ: number, at: number)
+	if e.wheel then
+		emit(chips, V(e.x, 1.5, -(squadZ + 1)), 14)
+		emit(puff, V(e.x, 1, -(squadZ + 1)), 8)
+	elseif e.lane then
+		-- The blow runs down the lane as sparks.
+		local n, length = 10, e.z - 4 - (squadZ - 7)
+		local first = nil
+		for i, b in bolts do
+			if b.time >= 0.42 then
+				first = first or i
+			end
+		end
+		local start = if first and first > 10 then 11 else 1
+		for i = 0, n - 1 do
+			local b = bolts[start + i]
+			b.time, b.x, b.half, b.z0, b.z1 = 0, e.x, e.half, e.z - 4 - length * i / n, e.z - 4 - length * (i + 1) / n
+		end
+		for k = 0, 3 do
+			emit(stars, V(e.x + (math.random() * 2 - 1) * e.half, 0.8, -(squadZ - 2 + length * k / 4)), 9)
+		end
+	else
+		local p = V(e.x, 0.5, -(squadZ + at + 1.4))
+		local c = craters[nextCrater]
+		nextCrater = nextCrater % #craters + 1
+		c.at, c.half, c.time = p, e.half, 0
+		Effects.blast(p, e.half + 1, true)
+		emit(blast, p + V(0, 2, 0), 16)
+		emit(chips, p, 16)
+	end
+end
+
+local function drawZones(dt: number)
+	for _, z in zones do
+		if z.time < z.seconds then
+			z.time += dt
+			local k = math.min(1, z.time / z.seconds)
+			if z.time >= z.seconds then
+				hideZone(z)
+			elseif z.lane or z.from then
+				local length, middle, width = z.far - z.near, -(z.far + z.near) / 2, z.half * 2
+				local blink = if k > 0.7 then math.floor(z.time * 16) % 2 * 0.25 else 0
+				z.box.Size, z.box.CFrame = V(width, 0.05, length), C(z.x, 0.07, middle)
+				z.full.Transparency = 0.45 - blink
+				if z.lane then
+					z.full.Size, z.full.CFrame = V(width, 0.05, math.max(0.1, length * k)), C(z.x, 0.1, -(z.far - length * k / 2))
+				else -- fills from the side the wheel comes from
+					local side = if z.from < z.to then 1 else -1
+					z.full.Size, z.full.CFrame = V(math.max(0.1, width * k), 0.05, length), C(z.from + side * width * k / 2, 0.1, middle)
+				end
+				z.left.Size, z.right.Size = V(0.35, 0.06, length), V(0.35, 0.06, length)
+				z.left.CFrame, z.right.CFrame = C(z.x - z.half, 0.12, middle), C(z.x + z.half, 0.12, middle)
+			else
+				local wide, pulse = z.half * 2, 1 + math.sin(z.time * 20) * 0.03
+				z.edge.Size, z.edge.CFrame = V(0.06, wide * pulse + 0.9, wide * pulse + 0.9), C(z.x, 0.08, -z.middle) * FLAT
+				z.back.Size, z.back.CFrame = V(0.06, wide, wide), C(z.x, 0.12, -z.middle) * FLAT
+				z.fill.Size, z.fill.CFrame = V(0.06, math.max(0.1, wide * k), math.max(0.1, wide * k)), C(z.x, 0.16, -z.middle) * FLAT
+			end
+		end
+	end
+	for _, s in shells do
+		if s.time < 1 then
+			local before = s.last or s.from
+			s.time += dt / s.seconds
+			if s.time >= 1 then
+				s.part.CFrame, s.last = HIDDEN, nil
+			else
+				-- Up out of the picture, then straight down onto its circle.
+				local t = s.time
+				local flat = math.clamp((t - 0.05) / 0.7, 0, 1)
+				local p = V(s.from.X + (s.to.X - s.from.X) * flat, if t < 0.5 then s.from.Y + 70 * (1 - (1 - t * 2) ^ 2) else s.to.Y + (s.from.Y + 70) * (1 - (t * 2 - 1) ^ 1.6), s.from.Z + (s.to.Z - s.from.Z) * flat)
+				if (p - before).Magnitude > 0.01 then
+					s.part.CFrame = CFrame.lookAt(p, p + (p - before), V(1, 0, 0)) * CFrame.Angles(0, 0, t * 9)
+				end
+				s.last = p
+				if t < 0.35 or t > 0.6 then
+					emit(trail, p, 1)
+				end
+			end
+		end
+	end
+	for _, c in craters do
+		if c.time < 1.7 then
+			c.time += dt
+			if c.time >= 1.7 then
+				c.part.CFrame, c.rim.CFrame = HIDDEN, HIDDEN
+			else
+				local fade = math.clamp((c.time - 1) / 0.7, 0, 1)
+				local wide = c.half * 1.9
+				c.part.Size, c.part.CFrame, c.part.Transparency = V(0.05, wide, wide), C(c.at.X, 0.06, c.at.Z) * FLAT, 0.15 + 0.85 * fade
+				c.rim.Size, c.rim.CFrame, c.rim.Transparency = V(0.05, wide + 0.7, wide + 0.7), C(c.at.X, 0.04, c.at.Z) * FLAT, math.clamp(c.time * 1.4, 0, 1)
+			end
+		end
+	end
+	for i, b in bolts do
+		if b.time < 0.42 then
+			b.time += dt
+			if b.time >= 0.42 then
+				b.part.CFrame = HIDDEN
+			else
+				-- A new zigzag every frame.
+				local wave = math.floor(b.time * 26)
+				local a = b.x + (if (i + wave) % 2 == 0 then 1 else -1) * b.half * (0.35 + 0.5 * math.random())
+				local c = b.x - (if (i + wave) % 2 == 0 then 1 else -1) * b.half * (0.35 + 0.5 * math.random())
+				local p, q = V(a, 0.9 + math.random(), -b.z0), V(c, 0.9 + math.random(), -b.z1)
+				local thick = 0.75 * (1 - b.time / 0.5)
+				b.part.Size, b.part.CFrame = V(thick, thick, (q - p).Magnitude), CFrame.lookAt((p + q) / 2, q)
+			end
+		end
+	end
+	for _, w in wheels do
+		if w.time < 9 then
+			w.time += dt
+			local roll, turn = (w.time - w.wait) / 0.8, 0
+			local x, y, tip = w.from - w.side * 2, WHEEL, 0
+			if roll < 0 then
+				-- It drops in at the edge of the road and spins on the spot until it goes.
+				local come = math.min(1, w.time / 0.35)
+				y = WHEEL + (1 - come) ^ 2 * 24
+				turn = w.time * w.time * 14
+				if come >= 1 and math.random() < dt * 30 then
+					emit(spark, V(x, 0.4, -w.z), 3)
+				end
+			elseif roll < 1 then
+				x = w.from - w.side * 2 + (w.to - w.from + w.side * 2) * roll
+				turn = (x - w.from) / WHEEL * w.side + w.wait * w.wait * 14
+				if math.random() < dt * 40 then
+					emit(puff, V(x - w.side * 2, 0.4, -w.z), 1)
+				end
+			else
+				-- At the end it falls over flat and sinks away.
+				local k = (roll - 1) * 0.8
+				x, tip = w.to, math.min(1, k * 3.4) ^ 2
+				y = WHEEL * (1 - tip) + 0.6 - math.max(0, k - 0.5) * 6
+				turn = (w.to - w.from) / WHEEL * w.side + w.wait * w.wait * 14
+				if k > 0.8 then
+					w.time = 9
+				end
+			end
+			w.part.CFrame = if w.time >= 9 then HIDDEN else C(x, y, -w.z) * CFrame.Angles(-tip * math.pi / 2, 0, 0) * CFrame.Angles(0, 0, -turn * w.side)
+		end
+	end
 end
 
 local function clearDanger()
@@ -195,6 +425,24 @@ local function clearDanger()
 	for _, s in strips do
 		s.back.CFrame, s.fill.CFrame, s.left.CFrame, s.right.CFrame = HIDDEN, HIDDEN, HIDDEN, HIDDEN
 	end
+end
+
+-- Nothing more is announced once the fight is decided.
+function Effects.calm()
+	clearDanger()
+	for _, z in zones do
+		hideZone(z)
+	end
+	for _, s in shells do
+		s.time, s.last, s.part.CFrame = 9, nil, HIDDEN
+	end
+	for _, w in wheels do
+		w.time, w.part.CFrame = 9, HIDDEN
+	end
+end
+
+function Effects.warn(lanes: { number }, half: number, seconds: number, bossZ: number, squadZ: number)
+	danger = { lanes = lanes, half = half, seconds = seconds, time = 0, near = squadZ - 9, far = bossZ - 4 }
 end
 
 function Effects.slam(lanes: { number }, half: number, bossZ: number, squadZ: number)
@@ -349,6 +597,7 @@ function Effects.init()
 	Effects.dress()
 	makeLabels()
 	makeDanger()
+	makeZones()
 	for i = 1, 8 do
 		local ring = flat(rgb(255, 140, 56), Enum.Material.Neon)
 		ring.Shape = Enum.PartType.Cylinder
@@ -495,6 +744,7 @@ end
 
 function Effects.update(dt: number, squad: Vector3)
 	drawDanger(dt)
+	drawZones(dt)
 	drawShell(dt)
 	drawRings(dt)
 	drawCoins(dt, squad)
@@ -521,7 +771,13 @@ function Effects.clear()
 		tracers[i].CFrame = HIDDEN
 	end
 	shown = 0
-	clearDanger()
+	Effects.calm()
+	for _, c in craters do
+		c.time, c.part.CFrame, c.rim.CFrame = 9, HIDDEN, HIDDEN
+	end
+	for _, b in bolts do
+		b.time, b.part.CFrame = 9, HIDDEN
+	end
 	for _, r in rocks do
 		r.time, r.part.CFrame = 9, HIDDEN
 	end

@@ -30,9 +30,9 @@ task.spawn(function()
 	while workspace:GetAttribute("QAToken") == token do
 		local brutes = 0
 		for _, p in workspace.Units:GetChildren() do
-			if p.Name == "BruteBody" and p.Position.Y > -60 then brutes += 1 end
+			if (p.Name == "BruteBody" or p.Name == "DestroyerHull" or p.Name == "AutomatonBody") and p.Position.Y > -60 then brutes += 1 end
 		end
-		if brutes > 1 then problems += 1 note(`PROBLEM {brutes} Brutes on the road`) break end
+		if brutes > 1 then problems += 1 note(`PROBLEM {brutes} bosses on the road`) break end
 		task.wait(0.2)
 	end
 end)
@@ -168,13 +168,16 @@ local function decide(state)
 	else
 		if state.dodge == nil then state.dodge = math.random() < (args.skill or 0.9) state.seen = os.clock() end
 		if state.dodge and os.clock() - state.seen > 0.25 then
-			local best, far = x, math.huge
+			-- What lands first is avoided first; later places count where there is still a choice.
+			local function due(d) return if d:GetAttribute("Seconds") then d:GetAttribute("Since") + d:GetAttribute("Seconds") else 0 end
+			table.sort(zones, function(a, b) return due(a) < due(b) end)
+			local best, score = x, -math.huge
 			for try = -7, 7, 0.5 do
-				local clear = true
-				for _, d in zones do
-					if math.abs(try - d.Position.X) < d.Size.X / 2 + 2.4 then clear = false end
+				local value = -math.abs(try - x) * 0.1
+				for i, d in zones do
+					if math.abs(try - d.Position.X) >= math.max(d.Size.X, if d.Shape == Enum.PartType.Cylinder then d.Size.Y else 0) / 2 + 2.4 then value += 100 / 3 ^ (i - 1) end
 				end
-				if clear and math.abs(try - x) < far then best, far = try, math.abs(try - x) end
+				if value > score then best, score = try, value end
 			end
 			return best
 		end
