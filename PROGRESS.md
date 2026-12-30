@@ -2,7 +2,7 @@
 
 ## Status
 
-**V0.4, "Battlefield Evolution", is a release candidate: saved in the place as version 79, not published.** Branch `v0.4`, tag `v0.4-rc`, models in `models/v0.4-models.rbxm`. The published version is still V0.3 (place version 65), and the experience is PRIVATE.
+**V0.4, "Battlefield Evolution", is published privately as place version 80.** Checked on 2026-12-30: Roblox marks version 80 as published, the experience is still PRIVATE, and the scripts in the open place are identical to tag `v0.4-rc`. Branch `v0.4`, models in `models/v0.4-models.rbxm`. The owner's phone test is pending.
 
 - Place `112856657506415`, universe `10796733910`. Restoring: `AGENTS.md`, "Recovery".
 - Why V0.4: the owner played V0.3 on a phone on 2026-12-30. It worked, but **they still did not feel motivated to continue**. They rejected power cards and asked for better battlefields, encounters, army and combat.
@@ -58,7 +58,7 @@ Footage: `build/footage/` (not in Git), four stages with sound.
 
 ## Checkpoints
 
-`v0.1` prototype; `v0.2` published as version 44; `v0.3-rc` published as version 65; `9d1faae` desk slice, `817d18e` first review and railway, `9e52d41` second review; `v0.4-rc` this candidate. Models of every version are in `models/`.
+`v0.1` prototype; `v0.2` published as version 44; `v0.3-rc` published as version 65; `9d1faae` desk slice, `817d18e` first review and railway, `9e52d41` second review; `v0.4-rc` saved as version 79, published as version 80. Models of every version are in `models/`.
 
 ## Decisions
 
@@ -71,4 +71,4 @@ Footage: `build/footage/` (not in Git), four stages with sound.
 
 ## Next
 
-Owner: publish the saved version privately, play it on a phone, and note after which stage the wish to continue ends. Later: gem products and prices, a session with a second person.
+Owner: play V0.4 on a phone and note after which stage the wish to continue ends. Later: gem products and prices, a session with a second person.
