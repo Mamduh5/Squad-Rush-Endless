@@ -2,63 +2,52 @@
 
 ## Status
 
-**V0.4, "Battlefield Evolution", is published privately as place version 80.** Checked on 2026-12-30: Roblox marks version 80 as published, the experience is still PRIVATE, and the scripts in the open place are identical to tag `v0.4-rc`. Branch `v0.4`, models in `models/v0.4-models.rbxm`. **The owner played it on a phone on 2026-12-30 and wanted to continue**, the first version of which they said so. They gave no details (stage reached, sound, smoothness, difficulty).
+**V0.5, the public release candidate, is finished in the place (saved as version 94) and not published.** Tag `v0.5-rc`, branch `v0.5`, models in `models/v0.5-models.rbxm`. The published version is still V0.4 (version 80), and the experience is PRIVATE (checked on 2026-12-30).
 
 - Place `112856657506415`, universe `10796733910`. Restoring: `AGENTS.md`, "Recovery".
-- Why V0.4: the owner played V0.3 on a phone on 2026-12-30. It worked, but **they still did not feel motivated to continue**. They rejected power cards and asked for better battlefields, encounters, army and combat.
-- V0.4 changed that for the owner. Whether it does for new players is unknown: nobody else has played it.
+- The owner played V0.4 on a phone on 2026-12-30, wanted to continue, and decided to finish the game with V0.5: two bosses, a Robux shop, separate upgrade places, release preparation. No further version is planned.
+- **Audience (owner, 2026-12-30): younger players are welcome as soon as Roblox allows it.** The game is not limited to 16+; Roblox's trial phase is. Requirements: `store/RELEASE.md`, step 7.
 
-## What V0.4 changed
+## What V0.5 added
 
-- **Battlefields:** Study Desk and Toy Railway beside a refreshed bedroom, five stages each. Every stage crosses three stretches with their own road. 31 new models of our own.
-- **Decisions:** dividers, bridges, block walls, trains, gates that count up while shot, red gates that buy power, skulls on strong packs, 22 encounter kinds.
-- **Army:** a marching block that grows up to 60 drawn soldiers, tank at the front with soldiers beside it, avatar ahead, recruits run in, casualties tumble aside.
-- **Combat:** visible volleys that grow with the army and turn orange after a power crate, layered sounds per weapon, bigger bursts, a fixed combo counter.
-- **Brute:** larger and closer, every further hit costs more, he visibly gets angry at half health and comes apart in a rain of coins.
-- **Result:** the cheering army first, then the sheet; it names the next elite and the next battlefield.
+- **Bosses:** the Destroyer (artillery tank, from stage 9) and the Automaton (wind-up robot, from stage 14) beside the Brute; own models, attacks, warnings, sounds, weak moments and deaths.
+- **Headquarters:** armory, army camp, Boost Lab and Robux shop are four places with their own look, pads and buttons.
+- **Robux shop:** six products, balances, prices from Roblox, an honest "Not on sale yet" while there is no product id.
+- **Purchases:** coins and gems from receipts only, stored with the receipt id, confirmed to Roblox after the save, repeated receipts recognised. A receipt that comes while the player is still joining waits for the profile.
+- **Saving:** army and damage upgrades are saved within seconds, a quick rejoin waits for the old save, closing the server waits for running saves.
+- **Store page:** icon, three thumbnails, six product pictures, text, questionnaire answers, release steps.
 
-## Quality targets and results
+An independent review (visual, gameplay, purchases, then a second reviewer trying to refute the findings) confirmed 15 of 17 findings. All were corrected except one that is an owner step: the shop has no product ids yet. The corrections were checked by the developer, not by the reviewers.
 
-| Target | Result (Studio, bots) |
-|---|---|
-| Thinking beats greed and habit | Average bot wins 83% weighing threats, 75% taking the biggest number, 53 to 61% always on one side |
-| Steering matters, also for owners of good equipment | A squad that stops steering wins 0% (Shotgun), 50% (Shotgun + tank), 31% (Machine Gun + tank), 8% (Rocket + tank); steering well 93 to 100% |
-| Few empty stretches | Nothing within reach for 8 of 52 s per stage; longest gap 3.6 s |
-| Stage length | 45 to 60 s |
-| Buying stays worthwhile | Average career to stage 50: 57 min, 13 defeats, all weapons by stage 39. Without ever buying a weapon: 113 min, 76 defeats |
-
-Two rounds of independent review of recorded play (three reviewers) led to most of the changes above. The last one expected a phone player to want another stage "at least for the first cycle of battlefields" and was less sure after 15 to 20 stages. Its six defects were corrected afterwards; nobody independent has judged those corrections.
-
-## Verified
+## Verified (Studio, bots)
 
 | Area | Result |
 |---|---|
-| Server checks | 71 of 71 (saves of V0.1 and V0.2, receipts, failed loads, ranking, sped-up client, replay agreement) |
-| Two real clients on one server | 0 failed |
-| Layouts | Stages 1 to 1,500: 0 problems. Stages up to 10^8 can be won |
-| New player on earned coins, keyboard, skill 0.6 | Stages 1 to 4 won, one defeat at 96% of stage 3 (before the last balance changes) |
-| **Fixture** stages with real input | Won: 6 Rifle, 14 Shotgun + tank, 22 and 27 Machine Gun + tank, 25 Sniper + tank (phone, touch), 33 Rocket + tank, 1,000 Machine Gun + tank (second try) |
-| Frame rate | Intel UHD 620, Studio: 42 to 54 fps in a full window, 52 to 54 in the upright phone view while recording. Worst frame 97 ms, usually about 50 |
+| Server checks | 87 of 87: purchases, repeated and failed receipts, saves of V0.1, V0.2 and V0.4, ranking, cheating clients, all boss attacks |
+| Two real clients on one server | Separate fights, results and records correct. One run on a busy computer showed an avatar 13 studs short on the other screen; two repeats of the lobby part passed |
+| Layouts | Stages 1 to 1,500: 0 problems |
+| Bosses | A player who never moves always loses; perfect dodging won 6 of 6 against each new boss |
+| Thinking beats habit | Average bot wins 90% weighing threats, 80% taking the biggest number, 65 to 73% always on one side |
+| Career to stage 50, average skill | 55 min, 12 defeats, all weapons by about stage 41 |
+| Real input, upright phone | Stages 14 to 17 won (14 at the second try) against the Destroyer, the Automaton and the Brute, no script errors |
+| Frame rate | Intel UHD 620, simulated upright phone: 51 to 56 fps, and 42 to 47 (worst frame 193 ms) while other programs kept the computer busy |
+| Release content | No test helpers, no foreign models, no development server, HTTP off |
 | Snapshot | Same number of objects as in the place |
-
-Footage: `build/footage/` (not in Git), four stages with sound.
 
 ## Known limitations
 
-- Sound was only measured (no clipping) by the developer; the owner played with it but did not comment.
-- Owners of Shotgun and tank are still safe between stages 9 and 24: about 7% of the army lost on the road, and standing still wins every second stage.
-- Without buying weapons the game becomes a wall from about stage 25 (up to 14 tries).
-- After stage 15 the three battlefields repeat in other light; after stage 41 every weapon is owned.
-- Sideways, fights are smaller on the screen than upright.
-- Frame rate in a full window is about the same as V0.3, not better. On the owner's phone V0.4 ran; its frame rate was not measured.
-- Saves keep their format (schema 3). The generator is version 4, so known stages have new layouts.
-- Going back to V0.2 is no longer possible without locking out saves of V0.3 and later.
-- When a player's device draws only a few frames a second, others may see that avatar some studs short of where it stopped, until it moves again.
-- Gem packs are not on sale (`AGENTS.md`, "Monetization"). Two real players in the published game are not confirmed yet.
+- **Real purchases are not verified.** No product exists yet; receipts were only simulated.
+- Two real players in the published game are not confirmed yet. V0.5 has not run on a real phone.
+- A squad with a tank that stops steering still wins 44 to 68% of its stages (V0.4: 8 to 50%); a Shotgun squad without the tank always loses.
+- In a simulated Full HD window Studio managed only about 13 fps on the busy test computer. Not measured in the real Roblox client.
+- Sound was never heard by the developer.
+- After stage 18 the three bosses and battlefields repeat in turn; after about stage 41 every weapon is owned. Without buying weapons the game becomes a wall from about stage 25.
+- The generator is version 5, so known stages have new bosses and layouts. Saves keep their format (schema 3).
+- When a device draws only a few frames a second, others may see that avatar some studs short until it moves again.
 
 ## Checkpoints
 
-`v0.1` prototype; `v0.2` published as version 44; `v0.3-rc` published as version 65; `9d1faae` desk slice, `817d18e` first review and railway, `9e52d41` second review; `v0.4-rc` saved as version 79, published as version 80. Models of every version are in `models/`.
+`v0.1`; `v0.2` published as version 44; `v0.3-rc` as 65; `v0.4-rc` as 80; `v0.5-rc` saved as version 94. Models of every version are in `models/`.
 
 ## Decisions
 
@@ -71,4 +60,4 @@ Footage: `build/footage/` (not in Git), four stages with sound.
 
 ## Next
 
-Owner: choose the next improvement; nothing is assigned yet. Suggested: make stages 9 to 24 less safe for owners of Shotgun and tank, then let a few new players try it. Later: gem products and prices, a session with a second person.
+Only owner steps, in the order of `store/RELEASE.md`: try V0.5 privately, confirm prices and create the products, buy the smallest pack once, fill in the store page and questionnaire, release.

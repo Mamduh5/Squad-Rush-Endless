@@ -1,6 +1,6 @@
 # Squad Rush Endless: design
 
-A 3D auto-shooter for Roblox, played with a **toy army** in the rooms of a house. Your avatar leads a squad of plastic soldiers down a road of toys; everyone shoots by themselves and you only steer. Grow the squad through gates and crates, beat the Brute, spend the coins, go further. There is no last stage. The world, models, interface and code are original; only the genre idea (the army-growing shooter seen in mobile ads) is borrowed.
+A 3D auto-shooter for Roblox, played with a **toy army** in the rooms of a house. Your avatar leads a squad of plastic soldiers down a road of toys; everyone shoots by themselves and you only steer. Grow the squad through gates and crates, beat the boss, spend the coins, go further. There is no last stage. The world, models, interface and code are original; only the genre idea (the army-growing shooter seen in mobile ads) is borrowed.
 
 ## Loop
 
@@ -8,7 +8,7 @@ Play, earn coins, meet resistance, upgrade, become stronger, pass the stage that
 
 ## Lobby
 
-The Toy Army headquarters: a ring of oversized toys around the arrival point. Players walk around as their own avatars, followed by as many soldiers as they own (up to nine are drawn), with their best stage over their heads. Every place opens by walking onto its pad or with a button: armory (weapons), tank bay (opens the armory at the tank), army camp (permanent upgrades), gem shop, Top 100 board, battle fort. All five weapons and the tank stand there full size with a price tag that turns to "Owned", so goals are visible before they can be bought. A board beside the fort shows who is fighting and where. A battlefield exists only on its own player's device, so nobody can see, enter or affect another player's fight.
+The Toy Army headquarters: a ring of oversized toys around the arrival point. Players walk around as their own avatars, followed by as many soldiers as they own (up to nine are drawn), with their best stage over their heads. Every place opens by walking onto its pad or with a button: armory (weapons), tank bay (opens the armory at the tank), army camp (squad and damage, for coins), Boost Lab (permanent boosts, for gems), Robux shop (coin and gem packs), Top 100 board, battle fort. What is bought with Robux and what is bought with gems are separate places. All five weapons and the tank stand there full size with a price tag that turns to "Owned", so goals are visible before they can be bought. A board beside the fort shows who is fighting and where. A battlefield exists only on its own player's device, so nobody can see, enter or affect another player's fight.
 
 ## Permanent and temporary
 
@@ -30,8 +30,12 @@ The Toy Army headquarters: a ring of oversized toys around the arrival point. Pl
 - **Packs** show their strength by their size, and a skull marks one stronger than its reward suggests.
 - **Barricades** cannot be shot. Go around.
 - **Enemies** are wind-up toys. Each costs soldiers when it reaches the squad and drops coins when shot. **Grunt**: the ordinary robot. **Runner** (from stage 4): a mouse, twice as fast, falls easily. **Heavy** (from stage 7): a walking safe, slow, takes five times the fire, bites three times as hard, often stands guard.
-- **The Brute** ends every stage. He stops at a distance, marks part of the road red, and slams it (warning 1.25 s, later at least 0.8 s). His routine depends on the stage: one lane; two lanes (from 6); the squad's whole side (from 8); a double slam that follows the squad (from 11); all of them (from 16). Elites start mixing earlier. Being hit costs a large share of the squad, and every further hit costs more (x1, x2.2, x3.5). Dodging stuns him for 1.8 s, during which he takes 60% more damage. At half health, in stages where his routine changes, he stops, roars, turns red and gets harder. After seven attacks every slam covers two lanes, so a fight always ends. Once he falls, nothing attacks any more. Every fifth stage is an elite with a tougher Brute.
-- **Weapons**, bought once with coins and kept: Rifle (free; accurate, good range), Shotgun (300; short wide blasts that pierce and push back), Machine Gun (1,000; never stops, +40% against crates, Heavies and the Brute), Sniper (2,200; longest range, each shot goes through five enemies in a row, slow), Rocket Launcher (3,600; hits everything around the impact, very slow, weak against one target: 35% less against crates, Heavies and the Brute).
+- **A boss** ends every stage: the Brute alone up to stage 8, the Destroyer at 9, 12 and 15, the Automaton at 14 and 17, and from 18 all three in turn. Every fifth stage is an elite with a tougher boss.
+- **The Brute** stops at a distance, marks part of the road red, and slams it (warning 1.25 s, later at least 0.8 s). His routine depends on the stage: one lane; two lanes (from 6); the squad's whole side (from 8); a double slam that follows the squad (from 11); all of them (from 16). Elites start mixing earlier. Being hit costs a large share of the squad, and every further hit costs more (x1, x2.2, x3.5). Dodging stuns him for 1.8 s, during which he takes 60% more damage. At half health, in stages where his routine changes, he stops, roars, turns red and gets harder. After seven attacks every slam covers two lanes, so a fight always ends. Once a boss falls, nothing attacks any more.
+- **The Destroyer**, an artillery tank, fires shells at red circles: one aimed shell, a hunt of three or four, two places at once, or a creeping row whose craters show where it is safe. After each attack his engine lies open and takes 60% more damage; then he drives to another place. He is a wide target and never stands behind walls.
+- **The Automaton**, a wind-up robot, plays two attacks in a row (hammer blows on the outer lanes and the middle in turn, or a cogwheel rolling over most of the road, later also back) and then stands wound down, taking 80% more damage. While one lane is still to be hit, the next ones only show yellow edges; a red place stays red until it is over.
+- **Warnings** are the same rule for every boss: what is painted is exactly what is hit, and MOVE! is only shouted for the place that is hit next.
+- **Weapons**, bought once with coins and kept: Rifle (free; accurate, good range), Shotgun (300; short wide blasts that pierce and push back), Machine Gun (1,000; never stops, +40% against crates, Heavies and bosses), Sniper (2,200; longest range, each shot goes through five enemies in a row, slow), Rocket Launcher (3,600; hits everything around the impact, very slow, weak against one target: 35% less against crates, Heavies and bosses).
 - **The support tank** (900 coins, kept) rolls in during the first seconds of every stage, drives at the front of the squad with soldiers on both sides and shells the thickest pack every 1.7 s. Its strength follows the stage and the player's weapon damage, never the army, so gates cannot multiply it. There is only ever one.
 - Defeat never removes progress. Retreating or leaving mid-stage pays nothing.
 
@@ -60,9 +64,11 @@ Damage is priced by how far ahead of the stage you are: keeping pace costs rough
 
 Five stages each, in turn: **Bedroom Floor** (1 to 5), **Study Desk** (6 to 10), **Toy Railway** (11 to 15), then again in another light. Every stage crosses three stretches with their own road and a gateway with a name (such as Notebook, Cardboard Pass, Blueprint). The result sheet names the next elite and the next battlefield. Scenery stays beside the road; only dividers, bridges, walls, barricades and trains affect play. Signs over the road fade before they could cover it.
 
-## Gems
+## Gems and the Robux shop
 
-Optional. Free source: 10 gems for the first victory over each elite stage. Paid source: three packs of 80, 240 and 600 gems (not on sale until the owner creates them). Gems buy only permanent boosts, three levels each at 60, 120 and 240 gems:
+Optional. The Robux shop sells three coin packs (1,000, 3,500 and 9,000) and three gem packs (80, 240 and 600), nothing else. It is not open until the owner creates the products. For comparison, a won stage pays about 135 coins at stage 1 and 391 at stage 20.
+
+Free gems: 10 for the first victory over each elite stage. Gems buy only permanent boosts, in the Boost Lab, three levels each at 60, 120 and 240 gems:
 
 | Boost | Per level | Full |
 |---|---|---|
@@ -92,11 +98,11 @@ Stages 1 to 1,000,000,000,000 are supported and that is the cap. The army is cap
 
 A stage is one deterministic simulation at 60 steps per second. The client runs it at once and sends only its steering, one byte per step. The server replays those bytes and decides the result, survivors, coins and gems; it refuses input that arrives faster than real time. Prices, ownership, boosts and rewards exist only on the server.
 
-A save is one small versioned record (schema 3; older ones are upgraded on load and keep everything). A load that fails or cannot be understood is never written back, and a stale server cannot overwrite newer progress. A gem purchase is granted only from a Roblox receipt, stored with the receipt's id in the same save, and confirmed to Roblox only after that save.
+A save is one small versioned record (schema 3; older ones are upgraded on load and keep everything). A load that fails or cannot be understood is never written back, and a stale server cannot overwrite newer progress. A purchase is granted only from a Roblox receipt, stored with the receipt's id in the same save, and confirmed to Roblox only after that save.
 
 ## Acceptance
 
-Two players share the lobby and fight separately; purchases, weapons and upgrades persist and are felt; temporary rewards reset; the Brute can be dodged and punishes standing still; stages differ and never end; high-stage checks pass; bounded object counts; defeat and retry work; no known blocking defects. Whether players want to return is the owner's call.
+Two players share the lobby and fight separately; purchases, weapons and upgrades persist and are felt; temporary rewards reset; every boss can be dodged and punishes standing still; stages differ and never end; high-stage checks pass; bounded object counts; defeat and retry work; no known blocking defects. Whether players want to return is the owner's call.
 
 ## CONDITIONAL FUTURE UPDATES — NOT ASSIGNED WORK
 

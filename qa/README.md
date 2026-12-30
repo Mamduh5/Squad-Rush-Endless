@@ -6,7 +6,8 @@ Everything here is development only. `tools/sync.luau` run with `false` strips i
   `weapons = true` compares all weapons and the tank.
 - `layouts.luau` (Edit): geometry, determinism and gate audit over many stages. Same call, `({from=1,to=1500,budget=45})` or `({stages={...}})`.
 - `choices.luau` (Edit): does thinking beat greed, fear or always one side; how long is the road empty. `danger.luau` (Edit): do owners of good equipment still lose soldiers, and does a squad that stops steering lose. Call both with `({})`.
-- `career.luau` (Edit): whole careers on earned coins for different skills and ways to upgrade. `boss.luau` (Edit): whether the Brute threatens and dodging pays.
+- `career.luau` (Edit): whole careers on earned coins for different skills and ways to upgrade. `boss.luau` (Edit): whether the bosses threaten and dodging pays; `({ kind = "destroyer" })` tries one boss at every stage.
+- `place/StarterPlayer/.../QA/Shop.client.luau` (Play, Client): `workspace:SetAttribute("QAShop", true)` shows the open Robux shop with example prices. Nothing can be bought.
 - `place/ServerScriptService/QA/DuoHost.server.luau` with `Duo.client.luau`: two real clients in one lobby. In Edit, after a sync with `true`: `return game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(2, "duo")` (about 3 minutes; `"walk"` stops after the lobby part). It returns the report.
 - `place/ServerScriptService/QA/ServerTest.luau` (Play, Server): `.checks()` for security and saving on an in-memory store.
 - `place/ServerScriptService/QA/Fixture*.luau` (Play, Server): `workspace:SetAttribute("QAFixture", stage)` gives the playtest session that stage with matching upgrades. Set `QAWeapon` (such as `"rocket"`) and `QATank` (true or false) first to choose the equipment. The next request applies it. Anything seen this way is a fixture, not earned progress.

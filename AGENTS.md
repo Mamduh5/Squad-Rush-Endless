@@ -1,6 +1,6 @@
 # Squad Rush Endless: working rules
 
-Read `GAME.md` for the design and `PROGRESS.md` for the current state. Those three files are the whole documentation system; keep them short and true.
+Read `GAME.md` for the design and `PROGRESS.md` for the current state. Those three files are the whole documentation system; keep them short and true. `store/` holds the store pictures and `RELEASE.md`, the owner's steps for products, store page, age rating and release.
 
 ## Authority
 
@@ -48,7 +48,7 @@ Pass `true` to add the QA helpers for a playtest. **Always sync with `false` bef
 
 All models are our own, written as code and stored as mesh assets in the owner's account. Run the files of `tools/toy/` in Edit the way the sync script is run:
 
-1. `kit` is the builder; `guns`, `units`, `things` and `places` (desk, railway, road pieces) hold the models. After an edit run `bake` with a list of names (`({"GunRifle"})`), then `show`, and look at `Workspace.ToyShow` near z = -600.
+1. `kit` is the builder; `guns`, `units`, `things` and `places` (desk, railway, road pieces), `bosses` and `shops` hold the models. After an edit run `bake` with a list of names (`({"GunRifle"})`), then `show`, and look at `Workspace.ToyShow` near z = -600.
 2. `publish` uploads what was baked. Every upload is a new permanent asset, so publish only finished models. Put the new ids into `assets.luau`, set the folder's `Count` attribute to the number of toys (the client waits for that many), delete `Workspace.ToyShow`.
 3. `restore` rebuilds the whole folder from `assets.luau`.
 
@@ -68,20 +68,18 @@ Studio sessions use an in-memory profile store, so tests can never touch live da
 
 A playable game is the scripts of a commit plus a model snapshot of the same version.
 
-1. `git checkout <commit or tag>` (`v0.1` prototype, `v0.2` Roblox Experience, `v0.3-rc` Toy Army, `v0.4-rc` Battlefield Evolution, the published one), then sync with `false`.
-2. `python tools/snapshot.py restore v0.4-models` (`v0.3-models`, `v0.2-models`, `v0.1-assets`), then in Edit run `tools/restore.luau` the way the sync script is run, with `true` to replace or `false` to only compare. Delete `tools/restore.luau` afterwards. Without the server: in Studio, insert the `.rbxm` from a file, then move `Toy` (before V0.3: `Assets`) to ReplicatedStorage and `Lobby` to Workspace. Going back to V0.2, also delete `ReplicatedStorage.Toy`.
-3. Save. Roblox also keeps the place's own version history; version 80 is the published V0.4, 65 V0.3, 44 V0.2, 25 the V0.1 the owner tested on a phone.
+1. `git checkout <commit or tag>` (`v0.1` prototype, `v0.2` Roblox Experience, `v0.3-rc` Toy Army, `v0.4-rc` Battlefield Evolution, the published one, `v0.5-rc` release candidate), then sync with `false`.
+2. `python tools/snapshot.py restore v0.5-models` (`v0.4-models`, `v0.3-models`, `v0.2-models`, `v0.1-assets`), then in Edit run `tools/restore.luau` the way the sync script is run, with `true` to replace or `false` to only compare. Delete `tools/restore.luau` afterwards. Without the server: in Studio, insert the `.rbxm` from a file, then move `Toy` (before V0.3: `Assets`) to ReplicatedStorage and `Lobby` to Workspace. Going back to V0.2, also delete `ReplicatedStorage.Toy`.
+3. Save. Roblox also keeps the place's own version history; version 94 is the V0.5 release candidate, 80 the published V0.4, 65 V0.3, 44 V0.2, 25 the V0.1 the owner tested on a phone.
 
 New snapshot, in Edit: `SerializationService:SerializeInstancesAsync({ReplicatedStorage.Toy, workspace.Lobby})`, `EncodingService:CompressBuffer(…, Zstd, 19)`, `Base64Encode`, keep the text in `_G.snap`, return it in pieces of 95,000 characters as `S<n>|…|E`, then run `python tools/snapshot.py <name> <folder with the saved pieces> <pieces>`.
 
 ## Monetization
 
-Gem packs are off while their ids in `src/ReplicatedStorage/Shared/Products.luau` are 0: the shop says "Not on sale yet" and the server cannot grant them. To switch them on (owner's decision and prices):
+The Robux shop sells six developer products: three coin packs and three gem packs. While an id in `src/ReplicatedStorage/Shared/Products.luau` is 0, that pack says "Not on sale yet" and the server cannot grant it. To switch them on (owner's decision and prices): `store/RELEASE.md`, steps 2 and 3. Then sync with `false`, save, publish. The shop reads prices from Roblox.
 
-1. Creator Hub, the experience, Monetization, Developer Products: create one product each for 80, 240 and 600 gems and choose its price.
-2. Put the three product ids into `Products.luau`, sync with `false`, save, publish. The shop reads the price from Roblox.
-3. Buy the smallest pack once in the published game and rejoin to confirm that the gems stayed. This costs real Robux, so the owner does it.
+`QA` preview of the shop with example prices: `qa/README.md`. Never grant coins or gems for Robux anywhere except in `Purchases.handler`. Never reuse an id for a different amount.
 
-Never grant gems anywhere except in `Purchases.handler`. Never reuse an id for a different amount.
+Store pictures: `tools/poster.luau` poses the models for the icon and the product pictures; run it without a name afterwards to remove the scene.
 
 Commit locally at each playable checkpoint. Keep captures, recordings, `build/`, credentials and generated data out of Git.
